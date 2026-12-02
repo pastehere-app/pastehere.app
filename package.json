@@ -19,8 +19,8 @@
     "test": "bun test"
   },
   "dependencies": {
-    "@aws-sdk/client-s3": "^3.1177.0",
-    "@aws-sdk/s3-request-presigner": "^3.1177.0",
+    "@aws-sdk/client-s3": "^3.1179.0",
+    "@aws-sdk/s3-request-presigner": "^3.1179.0",
     "@noble/curves": "^2.4.0",
     "@tailwindcss/postcss": "^4.3.5",
     "framer-motion": "^12.43.0",
@@ -38,7 +38,7 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "bun": "^1.4.5",
-    "postcss": "^8.5.33",
+    "postcss": "^8.5.34",
     "tailwindcss": "^4.3.5",
     "typescript": "^6.0.3"
   },
