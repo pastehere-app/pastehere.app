@@ -7,52 +7,41 @@ follow [semantic versioning](https://semver.org) as described in
 
 ## [Unreleased]
 
-### Added
-
-- The self-hosting stack includes a file store: [Garage](https://garagehq.deuxfleurs.fr),
-  set up automatically and served through the site's own domain, so no
-  external bucket, CORS rule or second DNS name is needed.
-  `compose.external-s3.yml` keeps files in an external bucket instead.
-- `selfhost/configure.sh <domain>` writes a complete `.env` with generated
-  secrets.
-- `S3_PUBLIC_ENDPOINT`, for a store the server reaches at a different address
-  than browsers do.
-- `MAX_FILE_MB` and `MAX_ROOM_MB` set the size limits per instance.
-- `CLIENT_IP_HEADER` names the header the rate limiter reads the visitor's
-  address from, for instances behind a CDN.
-- `GET /api/health` reports whether the app can reach its database. The
-  container healthcheck uses it.
-- `compose.behind-proxy.yml` hands HTTPS to a reverse proxy the server
-  already has; Caddy then serves plain HTTP on the loopback interface.
-- `PASTEHERE_VERSION` in `.env` pins the image version `compose.yml` runs.
-- Images are published for ARM64 as well as x86-64.
-- Backup, update, reverse proxy and troubleshooting sections in the README.
-
-### Changed
-
-- **Existing instances:** `compose.yml` now runs the bundled Garage by default.
-  To keep using your bucket, add `COMPOSE_FILE=compose.yml:compose.external-s3.yml`
-  to `.env` before updating.
-- The image tag `latest` is now the newest release. The current `main` branch
-  is published as `edge`.
-- Rooms whose every device was unpaired are removed by the server, with their
-  files, within a few minutes. Before, they stayed until
-  `scripts/cleanup-orphaned-rooms.ts` was run by hand.
-- In production the server exits when it cannot reach or migrate its database
-  after a minute of trying, so the container restarts instead of serving
-  errors.
-
-### Fixed
-
-- The 100 MB room quota is enforced for files. Uploads are reserved against
-  the quota when their URL is issued, a file message must claim a reserved
-  upload at its signed size, and uploads never claimed are deleted.
-- Repository and image links point at `pastehere-app/pastehere.app`.
-- `bun test` ran only part of the suite.
-
-## [0.1.0]
+## [0.1.0] - 2026-12-14
 
 First public version.
+
+### The app
+
+- A clipboard shared between your devices: text, links and files, up to
+  15 MB per file and 100 MB per room by default.
+- End-to-end encrypted in the browser with AES-256-GCM, file names included.
+  The server stores ciphertext only. How it works, and what it does not
+  protect against, is in [docs/crypto.md](docs/crypto.md); it has not been
+  independently audited.
+- No accounts: devices join a room by scanning a QR code or typing a 9-digit
+  code. The room key moves between them through a CPace key exchange; the
+  secret part of the code never reaches the server.
+- Live updates between devices, installable as a web app, in English, French,
+  Spanish, German, Portuguese, Japanese and Chinese.
+
+### Self-hosting
+
+- `selfhost/configure.sh <domain>` followed by `docker compose up -d` runs a
+  complete instance: the app, Postgres, [Garage](https://garagehq.deuxfleurs.fr)
+  for files and Caddy for HTTPS. See [Self-hosting](README.md#self-hosting).
+- `compose.external-s3.yml` keeps files in an existing bucket (Cloudflare R2,
+  Backblaze B2, AWS S3); `compose.behind-proxy.yml` hands HTTPS to a reverse
+  proxy the server already has.
+- Images for x86-64 and ARM64 at `ghcr.io/pastehere-app/pastehere.app`: `0.1.0`
+  and `0.1` for this version, `latest` for the newest release, `edge` for the
+  current `main`.
+- Settings for size limits (`MAX_FILE_MB`, `MAX_ROOM_MB`), the rate limiter's
+  address header behind a CDN (`CLIENT_IP_HEADER`) and the version to run
+  (`PASTEHERE_VERSION`).
+- `GET /api/health` for healthchecks and monitoring.
+- Schema migrations apply on start. Uploads never used in a message, and rooms
+  whose every device was unpaired, are removed in the background.
 
 [Unreleased]: https://github.com/pastehere-app/pastehere.app/compare/v0.1.0...HEAD
 [0.1.0]: https://github.com/pastehere-app/pastehere.app/releases/tag/v0.1.0
