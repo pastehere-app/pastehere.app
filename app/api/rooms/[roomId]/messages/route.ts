@@ -3,6 +3,7 @@ import { b64decode } from "@/lib/crypto";
 import { requireRoomMember } from "@/lib/auth";
 import { deleteBlobs } from "@/lib/blob-store";
 import { UPLOAD_WINDOW_SEC } from "@/lib/blob-uploads";
+import { MAX_BLOB_BYTES } from "@/lib/limits";
 import {
   autoCleanupToFit,
   drainPendingBlobDeletions,
@@ -12,7 +13,6 @@ import {
 import { publish, roomTopic } from "@/lib/events";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const MAX_BLOB_BYTES = 16 * 1024 * 1024; // 16 MB ciphertext (15 MB plaintext + tag)
 
 interface MessageRow {
   id: string;

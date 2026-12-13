@@ -59,7 +59,7 @@
     "emptyTitle": "Dein Raum ist leer",
     "emptyBody": "Sende von diesem Gerät — oder koppele ein anderes, um von dort zu senden.",
     "pairAnother": "Weiteres Gerät koppeln",
-    "tooLarge": "„{name}“ ist zu groß — max. 15 MB",
+    "tooLarge": "„{name}“ ist zu groß — max. {max} MB",
     "notEnoughStorage": "Nicht genug Speicher im Raum, um „{name}“ hochzuladen",
     "sendFailed": "Nachricht konnte nicht gesendet werden",
     "uploadFailedReason": "„{name}“ konnte nicht hochgeladen werden: {reason}",

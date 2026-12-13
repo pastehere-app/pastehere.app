@@ -40,6 +40,7 @@ import {
 import { subscribeToRoom } from "@/lib/realtime";
 import { PAIR_ON_OPEN_KEY } from "@/lib/pairing";
 import { useToast } from "@/lib/toast-context";
+import { useMaxFileBytes } from "@/lib/instance-context";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -57,11 +58,6 @@ function wireStorageBytes(m: WireMessage): number {
   }
   return 0;
 }
-// Per-file plaintext cap. The server enforces ~16 MB of ciphertext
-// (15 MB + AES-GCM tag) as the hard limit; this is the friendly client-side
-// pre-check so we reject before encrypting + uploading.
-const MAX_FILE_BYTES = 15 * 1024 * 1024; // 15 MB per file
-
 interface RoomViewProps {
   code: string;
 }
@@ -81,6 +77,7 @@ export function RoomView({ code }: RoomViewProps) {
   const router = useRouter();
   const { showToast } = useToast();
   const t = useTranslations("room");
+  const maxFileBytes = useMaxFileBytes();
   const [status, setStatus] = useState<Status>({ kind: "loading" });
   const [items, setItems] = useState<DisplayItem[]>([]);
   // Flash guard: only show the loading skeleton if boot takes longer than
@@ -575,10 +572,15 @@ export function RoomView({ code }: RoomViewProps) {
       }
 
       for (const file of fileList) {
-        // Reject oversized files up front — the server caps each blob at ~16 MB
-        // of ciphertext and would otherwise reject the upload after encrypting.
-        if (file.size > MAX_FILE_BYTES) {
-          showToast(t("tooLarge", { name: file.name }));
+        // Reject oversized files up front — the server caps each blob (see
+        // lib/limits.ts) and would otherwise reject the upload after encrypting.
+        if (file.size > maxFileBytes) {
+          showToast(
+            t("tooLarge", {
+              name: file.name,
+              max: Math.floor(maxFileBytes / (1024 * 1024)),
+            }),
+          );
           continue;
         }
         // AES-GCM adds a 16-byte tag; the server counts the ciphertext size.
@@ -687,7 +689,7 @@ export function RoomView({ code }: RoomViewProps) {
         }
       }
     },
-    [status, code, evictRoom, selfDeviceId, showToast, t, applyStorageDelta],
+    [status, code, evictRoom, selfDeviceId, showToast, t, applyStorageDelta, maxFileBytes],
   );
 
   // ── page-wide drag-and-drop ───────────────────────────────────────────────

@@ -8,6 +8,7 @@ import "../globals.css";
 import { ThemeProvider } from "@/lib/theme-provider";
 import { ToastProvider } from "@/lib/toast-context";
 import { sourceUrl } from "@/lib/instance";
+import { MAX_FILE_BYTES } from "@/lib/limits";
 import { InstanceProvider } from "@/lib/instance-context";
 import { LayoutClient } from "@/components/layout-client";
 import { InstanceExtras } from "@/instance/extras";
@@ -125,7 +126,7 @@ export default async function LocaleLayout({
         <InstanceExtras locale={locale} nonce={nonce} />
         <ThemeProvider>
           <ToastProvider>
-            <InstanceProvider value={{ sourceUrl }}>
+            <InstanceProvider value={{ sourceUrl, maxFileBytes: MAX_FILE_BYTES }}>
               <NextIntlClientProvider messages={messages}>
                 <LayoutClient />
                 {children}

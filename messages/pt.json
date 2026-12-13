@@ -59,7 +59,7 @@
     "emptyTitle": "Sua sala está vazia",
     "emptyBody": "Envie deste dispositivo, ou emparelhe outro para enviar de lá.",
     "pairAnother": "Emparelhar outro dispositivo",
-    "tooLarge": "\"{name}\" é grande demais — máximo de 15 MB",
+    "tooLarge": "\"{name}\" é grande demais — máximo de {max} MB",
     "notEnoughStorage": "Espaço insuficiente na sala para enviar \"{name}\"",
     "sendFailed": "Não foi possível enviar a mensagem",
     "uploadFailedReason": "Não foi possível enviar \"{name}\": {reason}",

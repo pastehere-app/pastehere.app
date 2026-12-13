@@ -26,17 +26,23 @@ function sweep(now: number): void {
   }
 }
 
+// Header the client address is read from; see clientIp().
+const IP_HEADER = (process.env.CLIENT_IP_HEADER || "x-real-ip").trim().toLowerCase();
+
 /**
  * Resolve the client IP for rate-limiting.
  *
  * `x-real-ip` is set by the reverse proxy (see Caddyfile) to the real
- * connecting client and cannot be forged by the caller. The *leftmost* `x-forwarded-for` entry IS
+ * connecting client and cannot be forged by the caller. CLIENT_IP_HEADER names
+ * a different header for deployments where another hop knows the client, e.g.
+ * `cf-connecting-ip` behind Cloudflare; whoever sets it must make sure nothing
+ * else can reach the app with that header. The *leftmost* `x-forwarded-for` entry IS
  * caller-controlled (a client can prepend anything), so we never trust it.
  * Without it we fall back to the rightmost XFF hop — the address written by the
  * nearest trusted proxy.
  */
 export function clientIp(req: Request): string {
-  const real = req.headers.get("x-real-ip");
+  const real = req.headers.get(IP_HEADER);
   if (real) return real.trim();
   const fwd = req.headers.get("x-forwarded-for");
   if (fwd) {

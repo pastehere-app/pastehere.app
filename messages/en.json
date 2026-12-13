@@ -59,7 +59,7 @@
     "emptyTitle": "Your room is empty",
     "emptyBody": "Send from this device — or pair another to send from there.",
     "pairAnother": "Pair another device",
-    "tooLarge": "\"{name}\" is too large — 15 MB max",
+    "tooLarge": "\"{name}\" is too large — {max} MB max",
     "notEnoughStorage": "Not enough room storage to upload \"{name}\"",
     "sendFailed": "Couldn't send message",
     "uploadFailedReason": "Couldn't upload \"{name}\": {reason}",

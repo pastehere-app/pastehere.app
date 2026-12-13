@@ -59,7 +59,7 @@
     "emptyTitle": "你的房间是空的",
     "emptyBody": "从这台设备发送，或配对另一台设备从那里发送。",
     "pairAnother": "配对另一台设备",
-    "tooLarge": "“{name}”太大了——最大 15 MB",
+    "tooLarge": "“{name}”太大了——最大 {max} MB",
     "notEnoughStorage": "房间存储空间不足，无法上传“{name}”",
     "sendFailed": "无法发送消息",
     "uploadFailedReason": "无法上传“{name}”：{reason}",

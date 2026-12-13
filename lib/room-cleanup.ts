@@ -2,8 +2,9 @@ import "server-only";
 import { getDb } from "@/lib/db";
 import { deleteBlobs } from "@/lib/blob-store";
 import { publish, roomTopic } from "@/lib/events";
+import { MAX_ROOM_BYTES } from "@/lib/limits";
 
-export const MAX_ROOM_BYTES = 100 * 1024 * 1024; // 100 MB per room
+export { MAX_ROOM_BYTES };
 // Auto-cleanup keeps a room at/under this. 80% of quota.
 export const CLEANUP_TARGET_BYTES = Math.floor(MAX_ROOM_BYTES * 0.8);
 

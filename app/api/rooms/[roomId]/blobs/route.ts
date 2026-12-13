@@ -1,5 +1,5 @@
 import { getDb } from "@/lib/db";
-import { MAX_ROOM_BYTES } from "@/lib/room-cleanup";
+import { MAX_BLOB_BYTES, MAX_ROOM_BYTES } from "@/lib/limits";
 import { requireRoomMember } from "@/lib/auth";
 import { signBlobUpload } from "@/lib/blob-store";
 import { UPLOAD_WINDOW_SEC } from "@/lib/blob-uploads";
@@ -7,10 +7,9 @@ import { checkAndRecord, clientIp } from "@/lib/rate-limit";
 import { randomUUID } from "crypto";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-// Ciphertext ceiling = 15 MB plaintext + AES-GCM tag headroom. Enforced here
-// and made tamper-proof by the signed upload URL, which only accepts exactly
-// the size it was issued for.
-const MAX_BLOB_BYTES = 16 * 1024 * 1024; // 16 MB
+// MAX_BLOB_BYTES is the ciphertext ceiling: the file limit plus AES-GCM tag
+// headroom. Enforced here and made tamper-proof by the signed upload URL,
+// which only accepts exactly the size it was issued for.
 
 // Issue a short-lived signed upload URL so the client can PUT the encrypted
 // blob straight to the blob store. The bytes never pass through this server.

@@ -3,6 +3,8 @@
 import { getDb } from "@/lib/db";
 import { migrate } from "@/lib/db/migrate";
 import { sweepBlobUploads } from "@/lib/blob-uploads";
+import { blobEndpoint } from "@/lib/blob-endpoint";
+import { sweepOrphanedRooms } from "@/lib/room-sweep";
 
 const SWEEP_INTERVAL_MS = 5 * 60_000;
 // The database may come up after the app (e.g. both started by one compose
@@ -23,10 +25,24 @@ async function sweepExpiredPairSessions(): Promise<void> {
   }
 }
 
+/**
+ * The server cannot work. In production, exit so the container's restart
+ * policy tries again and the failure is visible as a crash loop, not as a
+ * running server whose every request fails. In development, stay up: the
+ * message is on screen and the pages still render.
+ */
+function fatal(message: string, cause?: unknown): void {
+  console.error(message, cause ?? "");
+  if (process.env.NODE_ENV === "production") process.exit(1);
+}
+
 export async function startup(): Promise<void> {
   if (!process.env.DATABASE_URL) {
-    console.error("startup: DATABASE_URL is not set — every API request will fail");
-    return;
+    return fatal("startup: DATABASE_URL is not set — every API request will fail");
+  }
+  if (!blobEndpoint()) {
+    // Not fatal: text works without a file store.
+    console.error("startup: S3_ENDPOINT is not set — file uploads will fail");
   }
 
   for (let attempt = 1; ; attempt++) {
@@ -35,8 +51,7 @@ export async function startup(): Promise<void> {
       break;
     } catch (e) {
       if (attempt >= MIGRATE_ATTEMPTS) {
-        console.error("startup: database migration failed, giving up", e);
-        return;
+        return fatal("startup: database migration failed, giving up", e);
       }
       console.warn(
         `startup: database not ready (attempt ${attempt}/${MIGRATE_ATTEMPTS}): ${(e as Error).message}`,
@@ -48,6 +63,7 @@ export async function startup(): Promise<void> {
   const sweep = () => {
     void sweepExpiredPairSessions();
     void sweepBlobUploads();
+    void sweepOrphanedRooms();
   };
   sweep();
   // unref: the timer alone shouldn't keep the process alive on shutdown.

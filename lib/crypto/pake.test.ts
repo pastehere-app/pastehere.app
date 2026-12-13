@@ -1,5 +1,6 @@
 // Vector + roundtrip test for the SHIPPED CPace module.
-// Run: node lib/crypto/pake.test.ts
+// Run: bun test lib/crypto/pake.test.ts
+import { expect, test } from "bun:test";
 import { ristretto255 } from "@noble/curves/ed25519.js";
 import { sha512 } from "@noble/hashes/sha2.js";
 import { bytesToHex, hexToBytes } from "@noble/hashes/utils.js";
@@ -113,7 +114,12 @@ async function main() {
   ok("wrong code → confirmation REJECTS (MITM/typo detected)",
     !ctEqual(confirmTag(kAw.macKey, "responder"), confirmTag(kBw.macKey, "responder")));
 
-  console.log(failures === 0 ? "\nALL PAKE TESTS PASS" : `\n${failures} FAILURE(S)`);
-  process.exit(failures === 0 ? 0 : 1);
 }
-main();
+
+// One test around the checks above; each prints its own PASS/FAIL line. It
+// must not call process.exit: that would end `bun test` before the other test
+// files run.
+test("CPace vectors and roundtrip", async () => {
+  await main();
+  expect(failures).toBe(0);
+});

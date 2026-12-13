@@ -1,0 +1,17 @@
+# For a server that already has a reverse proxy (nginx, Traefik, a Cloudflare
+# Tunnel…). Leaves out the bundled Caddy and publishes the app on the loopback
+# interface for your proxy to reach:
+#
+#   docker compose -f compose.yml -f compose.behind-proxy.yml up -d
+#
+# See "Behind your own reverse proxy" in the README for what the proxy must do.
+services:
+  app:
+    ports:
+      # Loopback only: the rate limiter trusts a header your proxy sets, so the
+      # app must not be reachable around it.
+      - "127.0.0.1:${APP_PORT:-3000}:3000"
+
+  caddy:
+    # A profile nobody enables, so `up` skips the service.
+    profiles: ["bundled-proxy"]

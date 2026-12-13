@@ -59,7 +59,7 @@
     "emptyTitle": "Votre salon est vide",
     "emptyBody": "Envoyez depuis cet appareil, ou appairez-en un autre pour envoyer de là.",
     "pairAnother": "Appairer un autre appareil",
-    "tooLarge": "« {name} » est trop volumineux — 15 Mo maximum",
+    "tooLarge": "« {name} » est trop volumineux — {max} Mo maximum",
     "notEnoughStorage": "Espace insuffisant dans le salon pour envoyer « {name} »",
     "sendFailed": "Impossible d'envoyer le message",
     "uploadFailedReason": "Impossible d'envoyer « {name} » : {reason}",

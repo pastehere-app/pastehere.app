@@ -59,7 +59,7 @@
     "emptyTitle": "ルームは空です",
     "emptyBody": "このデバイスから送信するか、別のデバイスをペアリングしてそこから送信しましょう。",
     "pairAnother": "別のデバイスをペアリング",
-    "tooLarge": "「{name}」は大きすぎます — 最大15MB",
+    "tooLarge": "「{name}」は大きすぎます — 最大{max}MB",
     "notEnoughStorage": "ルームの空き容量が足りないため「{name}」をアップロードできません",
     "sendFailed": "メッセージを送信できませんでした",
     "uploadFailedReason": "「{name}」をアップロードできませんでした：{reason}",

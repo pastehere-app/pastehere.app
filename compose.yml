@@ -2,7 +2,9 @@
 # certificate. Settings come from a .env file next to this one; see the README.
 services:
   app:
-    image: ghcr.io/pastehere-app/pastehere.app:latest
+    # PASTEHERE_VERSION pins a release, e.g. 1.2.3 or 1.2; unset, it follows
+    # the newest release.
+    image: ghcr.io/pastehere-app/pastehere.app:${PASTEHERE_VERSION:-latest}
     # To build from this checkout instead of pulling, replace the line above
     # with `build: .` (needs about 2 GB of memory while building).
     restart: unless-stopped
@@ -15,6 +17,9 @@ services:
       S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:?set S3_SECRET_ACCESS_KEY in .env}
       S3_BUCKET: ${S3_BUCKET:?set S3_BUCKET in .env}
       SOURCE_URL: ${SOURCE_URL:-}
+      MAX_FILE_MB: ${MAX_FILE_MB:-}
+      MAX_ROOM_MB: ${MAX_ROOM_MB:-}
+      CLIENT_IP_HEADER: ${CLIENT_IP_HEADER:-}
     depends_on:
       db:
         condition: service_healthy
@@ -23,7 +28,7 @@ services:
     expose:
       - "3000"
     healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/robots.txt').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
       interval: 30s
       timeout: 5s
       retries: 3
