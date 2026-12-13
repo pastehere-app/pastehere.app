@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import createMiddleware from "next-intl/middleware";
 import { isEnglishOnlyPath, routing } from "./i18n/routing";
-import { blobEndpoint } from "./lib/blob-endpoint";
+import { publicBlobEndpoint } from "./lib/blob-endpoint";
 
 const isDev = process.env.NODE_ENV !== "production";
 
@@ -28,7 +28,7 @@ let cachedConnectSources: string[] | null = null;
 function connectSources(): string[] {
   if (cachedConnectSources) return cachedConnectSources;
   const sources = ["'self'"];
-  const endpoint = blobEndpoint();
+  const endpoint = publicBlobEndpoint();
   if (endpoint) {
     try {
       sources.push(new URL(endpoint).origin);

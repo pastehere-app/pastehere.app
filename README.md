@@ -27,30 +27,46 @@ independently audited.
 
 ## Self-hosting
 
-You need:
+You need a server with Docker (Compose 2.24 or newer), ports 80 and 443 open,
+and a domain name pointing at it. Browsers only allow the encryption APIs over
+HTTPS, so the domain is not optional. x86-64 and ARM64 both work.
 
-- a server with Docker and ports 80 and 443 open (x86-64 or ARM64),
-- a domain name pointing at it (browsers only allow the encryption APIs over
-  HTTPS),
-- an S3-compatible bucket for files: Cloudflare R2, Backblaze B2, AWS S3, or
-  your own MinIO or Garage. The bucket's endpoint must be reachable from your
-  users' browsers, because files go directly between the browser and the
-  bucket.
-
-### 1. Configure
-
-Clone the repository and create a `.env` file next to `compose.yml`:
+Everything else comes in the box: the app, its Postgres database,
+[Garage](https://garagehq.deuxfleurs.fr) to store the files, and
+[Caddy](https://caddyserver.com) to get the HTTPS certificate.
 
 ```sh
-cp .env.selfhost.example .env
+git clone https://github.com/pastehere-app/pastehere.app.git
+cd pastehere.app
+selfhost/configure.sh clip.example.com
+docker compose up -d
 ```
 
-Then fill it in:
+`configure.sh` writes a `.env` file with your domain and freshly generated
+passwords; nothing in it needs editing. Then open `https://clip.example.com`.
+The first start takes a minute: the database schema is created, Garage is set
+up, and Caddy obtains the certificate.
+
+`docker compose ps` shows the app as `healthy` once it is ready. If something
+keeps restarting, `docker compose logs <service>` says why; see
+[Troubleshooting](#troubleshooting).
+
+Files are kept in Garage, in the `garage-data` volume on the same server.
+Browsers reach them at `https://<your domain>/pastehere-files/…`, through
+Caddy, with URLs the app signs; nothing else can read or write them.
+
+To build the image yourself instead of pulling it, add `build: .` to the `app`
+service in `compose.yml` and start with `docker compose up -d --build`.
+Building needs about 2 GB of memory.
+
+### Keeping files elsewhere
+
+To store files in a bucket you already have (Cloudflare R2, Backblaze B2,
+AWS S3 or any S3-compatible store) instead of the bundled Garage, add these to
+`.env`, replacing the access key `configure.sh` generated:
 
 ```sh
-DOMAIN=clip.example.com
-POSTGRES_PASSWORD=<long random string of letters and digits>
-
+COMPOSE_FILE=compose.yml:compose.external-s3.yml
 S3_ENDPOINT=https://<account-id>.r2.cloudflarestorage.com
 S3_REGION=auto
 S3_ACCESS_KEY_ID=<key id>
@@ -58,16 +74,12 @@ S3_SECRET_ACCESS_KEY=<secret>
 S3_BUCKET=<bucket name>
 ```
 
-`openssl rand -hex 24` makes a suitable database password. Use only letters
-and digits: the password becomes part of a connection URL.
+`S3_REGION` is `auto` for R2; other stores want their real region, for
+example `us-east-1`. Garage is then not started.
 
-`S3_REGION` is `auto` for R2; other stores want their real region (for example
-`us-east-1`, or `garage` for Garage).
-
-### 2. Allow your domain on the bucket
-
-Browsers upload and download through presigned URLs, so the bucket needs a
-CORS rule for your site. Set this in your storage provider's dashboard:
+The bucket's endpoint must be reachable from your users' browsers, since files
+go directly between the browser and the bucket, and the bucket needs a CORS
+rule for your site. Set this in your storage provider's dashboard:
 
 ```json
 [
@@ -81,23 +93,6 @@ CORS rule for your site. Set this in your storage provider's dashboard:
 ```
 
 Without it, text works and file uploads fail.
-
-### 3. Start
-
-```sh
-docker compose up -d
-```
-
-This pulls the app image (`ghcr.io/pastehere-app/pastehere.app`), starts
-Postgres, and starts Caddy, which obtains an HTTPS certificate for your domain.
-The database schema is created on first start. Open `https://<your domain>`.
-
-`docker compose ps` shows the app as `healthy` once it has reached the
-database. If it keeps restarting, `docker compose logs app` says why.
-
-To build the image yourself instead, replace the `image:` line of the `app`
-service in `compose.yml` with `build: .` and run `docker compose up -d --build`.
-Building needs about 2 GB of memory.
 
 ### Updating
 
@@ -125,21 +120,36 @@ schema changes are not undone. Restore a backup instead.
 
 ### Backups
 
-Everything is in two places: the Postgres volume and your bucket. Both hold
-only ciphertext, but losing either loses the rooms.
+Everything is in the Postgres database and the file store. Both hold only
+ciphertext, but losing either loses the rooms. Run these from the directory
+with `compose.yml`:
 
 ```sh
-# back up
+# the database, while it runs
 docker compose exec -T db pg_dump -U pastehere -Fc pastehere > pastehere.dump
 
-# restore, into an instance whose app is stopped
-docker compose stop app
-docker compose exec -T db pg_restore -U pastehere -d pastehere --clean --if-exists < pastehere.dump
-docker compose start app
+# the bundled file store: stopped for a moment so its copy is consistent
+docker compose stop garage
+docker run --rm --volumes-from "$(docker compose ps -aq garage)" -v "$PWD:/backup" \
+  alpine tar czf /backup/garage.tar.gz /var/lib/garage
+docker compose start garage
 ```
 
-Back up the bucket with your storage provider's tools. A database restored
-without its bucket shows files that can no longer be downloaded.
+To restore onto a new server: clone the repository, run `configure.sh` (or
+copy your old `.env`), then
+
+```sh
+docker compose up -d db garage
+docker compose stop garage
+docker run --rm --volumes-from "$(docker compose ps -aq garage)" -v "$PWD:/backup" \
+  alpine sh -c "find /var/lib/garage/meta /var/lib/garage/data -mindepth 1 -delete && tar xzf /backup/garage.tar.gz -C /"
+docker compose exec -T db pg_restore -U pastehere -d pastehere --clean --if-exists < pastehere.dump
+docker compose up -d
+```
+
+With [an external bucket](#keeping-files-elsewhere), back it up with your
+storage provider's tools instead. A database restored without its files shows
+files that can no longer be downloaded.
 
 `compose.yml` pins Postgres 17. Moving to a newer major version of Postgres
 means dumping with the old version and restoring into the new one, as above;
@@ -147,19 +157,24 @@ changing the image tag alone will not start.
 
 ### Behind your own reverse proxy
 
-If the server already runs nginx, Traefik or a tunnel, leave out the bundled
-Caddy:
+If the server already runs nginx, Traefik or a tunnel on ports 80 and 443, add
+this to `.env`:
 
 ```sh
-docker compose -f compose.yml -f compose.behind-proxy.yml up -d
+COMPOSE_FILE=compose.yml:compose.behind-proxy.yml
 ```
 
-The app then listens on `127.0.0.1:3000` (change with `APP_PORT`). `DOMAIN` is
-still needed: it is the public name the app puts in its links. Your proxy must:
+and run `docker compose up -d`. The bundled Caddy then leaves HTTPS to your
+proxy and serves plain HTTP on `127.0.0.1:3000` (change with `APP_PORT`); it
+still routes requests between the app and the file store, so your proxy only
+needs this one address. Your proxy must:
 
-- serve the site over HTTPS,
-- set `X-Real-IP` to the visitor's address, overwriting whatever the client
-  sent, because the rate limiter trusts it,
+- serve the site over HTTPS, at `DOMAIN`,
+- pass the `Host` header through unchanged, because file URLs are signed for
+  it,
+- set `X-Forwarded-For` to the visitor's address, because the rate limiter
+  relies on it,
+- accept request bodies as large as the largest file (15 MB by default),
 - not buffer responses and not cut idle connections before 60 seconds: live
   updates are long-lived `text/event-stream` responses with a heartbeat every
   25 seconds.
@@ -171,10 +186,12 @@ location / {
     proxy_pass http://127.0.0.1:3000;
     proxy_http_version 1.1;
     proxy_set_header Host $host;
-    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $remote_addr;
     proxy_set_header X-Forwarded-Proto $scheme;
     proxy_buffering off;
+    proxy_request_buffering off;
     proxy_read_timeout 120s;
+    client_max_body_size 20m;
 }
 ```
 
@@ -189,8 +206,8 @@ directly can put any address in that header.
 - **One app container.** Live updates and rate limits are kept in the app's
   memory, so run a single instance of it. Do not put several replicas behind a
   load balancer.
-- **Keep the app behind the proxy.** The rate limiter trusts the `X-Real-IP`
-  header that Caddy sets. Do not expose port 3000 directly.
+- **Keep the app behind Caddy.** The rate limiter trusts the `X-Real-IP`
+  header that Caddy sets. Do not publish the app's port 3000.
 - **Anyone who can open the site can create rooms.** There are no accounts and
   no invitation step. Rooms are limited in size and creation is rate limited
   per address, but if the instance is only for you, restrict who can reach it
@@ -214,11 +231,12 @@ directly can put any address in that header.
 
 | What you see | Likely cause |
 |---|---|
-| Text works, files fail to upload | The bucket has no CORS rule for `https://<your domain>`, or `S3_ENDPOINT` is not reachable from the browser. The browser console shows the blocked request. |
+| Text works, files fail to upload | With the bundled store: `docker compose logs garage-init` and `docker compose logs garage`. Behind your own proxy: it changes the `Host` header, or refuses bodies over 1 MB (nginx's default). With an external bucket: it has no CORS rule for `https://<your domain>`, or `S3_ENDPOINT` is not reachable from the browser. The browser console shows the failed request. |
 | Creating a room fails on a phone, works on `localhost` | The page is not served over HTTPS. Browsers only offer the encryption APIs on HTTPS and on `localhost`. |
 | Items only appear after a reload | Something between the browser and the app is buffering or cutting the event stream. See "Behind your own reverse proxy". |
 | "Rate limit" errors for everyone at once | The app sees one address for all visitors. See the note on CDNs above. |
 | The app container restarts in a loop | It cannot reach or migrate the database. `docker compose logs app` has the reason; a `POSTGRES_PASSWORD` changed after the first start is the usual one, since the database keeps the password it was created with. |
+| The app never starts; `garage-init` exited with an error | Its log says which step failed. `GARAGE_ADMIN_TOKEN` must be the same value Garage was started with; after changing `.env`, run `docker compose up -d` so both pick it up. |
 | No certificate, browser shows a TLS error | `DOMAIN` does not resolve to this server yet, or ports 80 and 443 are not reachable. `docker compose logs caddy` shows the attempts. |
 
 ### Settings
@@ -227,13 +245,18 @@ directly can put any address in that header.
 |---|---|
 | `DATABASE_URL` | Postgres 13 or newer. Set for you by `compose.yml`. |
 | `SITE_URL` | Public URL of the instance. Set for you by `compose.yml`. |
-| `S3_ENDPOINT`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_BUCKET` | The file store. |
+| `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | Access key for the file store. Generated by `configure.sh` for the bundled Garage. |
+| `S3_BUCKET` | Bucket name. Default `pastehere-files`. |
+| `S3_ENDPOINT`, `S3_REGION` | Where the file store is. Set for you by `compose.yml` for the bundled Garage; yours with `compose.external-s3.yml`. |
+| `S3_PUBLIC_ENDPOINT` | Where browsers reach the file store, when that differs from `S3_ENDPOINT`. Set for you by `compose.yml` for the bundled Garage. |
+| `GARAGE_RPC_SECRET`, `GARAGE_ADMIN_TOKEN` | Secrets of the bundled Garage. Generated by `configure.sh`. |
 | `MAX_FILE_MB` | Largest file, in megabytes. Default 15, at most 500. |
 | `MAX_ROOM_MB` | What one room may hold, in megabytes. Default 100. |
 | `CLIENT_IP_HEADER` | Header the rate limiter reads the visitor's address from. Default `x-real-ip`. |
 | `SOURCE_URL` | Only if you run modified code: where your users can get it. The room panel links to it. |
+| `COMPOSE_FILE` | Read by Docker Compose: which compose files to apply, separated by `:`. |
 | `PASTEHERE_VERSION` | Read by `compose.yml`, not the app: the image tag to run. Default `latest`. |
-| `APP_PORT` | Read by `compose.behind-proxy.yml`: the loopback port the app is published on. Default 3000. |
+| `APP_PORT` | Read by `compose.behind-proxy.yml`: the loopback port your proxy forwards to. Default 3000. |
 
 ## Development
 
@@ -254,9 +277,11 @@ bun test
 ```
 
 `scripts/e2e/run.sh` builds the production image and runs the end-to-end
-checks against it, next to a throwaway Postgres and MinIO. It needs Docker and
-is what CI runs. The two suites in `scripts/e2e/` can also be pointed at a
-server you started yourself; each file says how.
+checks against it, next to a throwaway Postgres and Garage. It needs Docker and
+is what CI runs, along with `scripts/e2e/compose-smoke.sh`, which starts the
+whole self-hosting stack from `compose.yml` and sends a file through it. The
+two suites in `scripts/e2e/` can also be pointed at a server you started
+yourself; each file says how.
 
 To test on a phone you need HTTPS and a tunnel that passes server-sent events
 through. Cloudflare quick tunnels (`trycloudflare.com`) do not, so live updates

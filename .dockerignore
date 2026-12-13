@@ -10,4 +10,5 @@ docs
 compose*.yml
 Caddyfile
 scripts
+selfhost
 **/*.test.ts

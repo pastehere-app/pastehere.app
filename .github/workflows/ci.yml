@@ -40,22 +40,24 @@ jobs:
       - run: bun install --frozen-lockfile
 
       # Builds the production image and runs scripts/e2e against it, next to a
-      # throwaway Postgres and MinIO.
+      # throwaway Postgres and Garage.
       - run: scripts/e2e/run.sh
 
   compose:
-    name: Compose files
+    name: Self-hosting stack
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
 
-      - name: Validate with the example settings
+      - name: Every combination of compose files resolves
         run: |
-          sed -e 's/^POSTGRES_PASSWORD=$/POSTGRES_PASSWORD=x/' \
-              -e 's|^S3_ENDPOINT=$|S3_ENDPOINT=https://s3.example.com|' \
-              -e 's/^S3_ACCESS_KEY_ID=$/S3_ACCESS_KEY_ID=x/' \
-              -e 's/^S3_SECRET_ACCESS_KEY=$/S3_SECRET_ACCESS_KEY=x/' \
-              -e 's/^S3_BUCKET=$/S3_BUCKET=x/' \
-              .env.selfhost.example > .env
+          selfhost/configure.sh ci.pastehere.test
           docker compose config -q
           docker compose -f compose.yml -f compose.behind-proxy.yml config -q
+          export S3_ENDPOINT=https://s3.example.com S3_BUCKET=x
+          docker compose -f compose.yml -f compose.external-s3.yml config -q
+          docker compose -f compose.yml -f compose.behind-proxy.yml -f compose.external-s3.yml config -q
+
+      # Starts compose.yml as a self-hoster would, from an image built here,
+      # and sends a file through Caddy into the bundled Garage and back.
+      - run: scripts/e2e/compose-smoke.sh

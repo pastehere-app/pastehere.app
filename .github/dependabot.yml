@@ -34,3 +34,17 @@ updates:
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
+
+  # Images in compose.yml (Postgres, Garage, Caddy): minor and patch only. A
+  # new major Postgres needs a dump and restore, and a new major Garage may
+  # change its admin API, so those are upgraded by hand.
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      compose-images:
+        patterns: ["*"]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]

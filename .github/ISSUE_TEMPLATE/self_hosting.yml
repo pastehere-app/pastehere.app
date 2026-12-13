@@ -28,7 +28,7 @@ body:
       label: Reverse proxy
       options:
         - The bundled Caddy (compose.yml as shipped)
-        - My own (compose.behind-proxy.yml)
+        - My own, in front of Caddy (compose.behind-proxy.yml)
         - Something else
     validations:
       required: true
@@ -42,7 +42,7 @@ body:
     id: store
     attributes:
       label: File store
-      placeholder: Cloudflare R2, Backblaze B2, MinIO on the same server…
+      placeholder: The bundled Garage, Cloudflare R2, Backblaze B2…
     validations:
       required: true
   - type: input

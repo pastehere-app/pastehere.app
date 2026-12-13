@@ -1,21 +1,36 @@
-# Self-hosting: the app, its database and a web server that gets the HTTPS
-# certificate. Settings come from a .env file next to this one; see the README.
+# Self-hosting: the app, its database, a file store, and a web server that
+# gets the HTTPS certificate. Settings come from a .env file next to this one;
+# `selfhost/configure.sh <your domain>` writes it. See the README.
+#
+# Variations, added with -f or through COMPOSE_FILE in .env:
+#   compose.behind-proxy.yml  your server already has a reverse proxy
+#   compose.external-s3.yml   files go to Cloudflare R2, AWS S3 or similar
+#                             instead of the bundled Garage
+name: pastehere
+
+x-app-image: &app-image
+  # PASTEHERE_VERSION pins a release, e.g. 1.2.3 or 1.2; unset, it follows the
+  # newest release.
+  image: ghcr.io/pastehere-app/pastehere.app:${PASTEHERE_VERSION:-latest}
+
 services:
   app:
-    # PASTEHERE_VERSION pins a release, e.g. 1.2.3 or 1.2; unset, it follows
-    # the newest release.
-    image: ghcr.io/pastehere-app/pastehere.app:${PASTEHERE_VERSION:-latest}
-    # To build from this checkout instead of pulling, replace the line above
-    # with `build: .` (needs about 2 GB of memory while building).
+    <<: *app-image
+    # To build from this checkout instead of pulling, add `build: .` here and
+    # start with `docker compose up -d --build` (needs about 2 GB of memory
+    # while building).
     restart: unless-stopped
     environment:
-      DATABASE_URL: postgresql://pastehere:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/pastehere
-      SITE_URL: https://${DOMAIN:?set DOMAIN in .env}
-      S3_ENDPOINT: ${S3_ENDPOINT:?set S3_ENDPOINT in .env}
-      S3_REGION: ${S3_REGION:-auto}
-      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:?set S3_ACCESS_KEY_ID in .env}
-      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:?set S3_SECRET_ACCESS_KEY in .env}
-      S3_BUCKET: ${S3_BUCKET:?set S3_BUCKET in .env}
+      DATABASE_URL: postgresql://pastehere:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env, or run selfhost/configure.sh}@db:5432/pastehere
+      SITE_URL: https://${DOMAIN:?set DOMAIN in .env, or run selfhost/configure.sh}
+      # The bundled Garage: the server calls it directly; browsers reach it
+      # through Caddy, on this site's own domain (see Caddyfile).
+      S3_ENDPOINT: http://garage:3900
+      S3_PUBLIC_ENDPOINT: https://${DOMAIN}
+      S3_REGION: garage
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:?set S3_ACCESS_KEY_ID in .env, or run selfhost/configure.sh}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:?set S3_SECRET_ACCESS_KEY in .env, or run selfhost/configure.sh}
+      S3_BUCKET: ${S3_BUCKET:-pastehere-files}
       SOURCE_URL: ${SOURCE_URL:-}
       MAX_FILE_MB: ${MAX_FILE_MB:-}
       MAX_ROOM_MB: ${MAX_ROOM_MB:-}
@@ -23,6 +38,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      garage-init:
+        condition: service_completed_successfully
     # Not published: Caddy is the only way in. It sets X-Real-IP, which the
     # rate limiter trusts, so this port must never be reachable directly.
     expose:
@@ -49,11 +66,44 @@ services:
       timeout: 5s
       retries: 5
 
+  # The file store. Holds only encrypted blobs; nothing but Caddy and the app
+  # can reach it.
+  garage:
+    image: dxflrs/garage:v2.6.0
+    restart: unless-stopped
+    environment:
+      GARAGE_RPC_SECRET: ${GARAGE_RPC_SECRET:-}
+      GARAGE_ADMIN_TOKEN: ${GARAGE_ADMIN_TOKEN:-}
+    volumes:
+      - ./selfhost/garage.toml:/etc/garage.toml:ro
+      - garage-meta:/var/lib/garage/meta
+      - garage-data:/var/lib/garage/data
+
+  # Runs once on every start, before the app: sets up Garage's storage, the
+  # app's access key and the bucket, skipping what is already done. Uses the
+  # app's image only because it has Node in it.
+  garage-init:
+    <<: *app-image
+    command: ["node", "/selfhost/garage-init.mjs"]
+    restart: "no"
+    environment:
+      GARAGE_ADMIN_URL: http://garage:3903
+      GARAGE_ADMIN_TOKEN: ${GARAGE_ADMIN_TOKEN:-}
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY}
+      S3_BUCKET: ${S3_BUCKET:-pastehere-files}
+    volumes:
+      - ./selfhost/garage-init.mjs:/selfhost/garage-init.mjs:ro
+    depends_on:
+      - garage
+
   caddy:
     image: caddy:2-alpine
     restart: unless-stopped
     environment:
-      DOMAIN: ${DOMAIN}
+      SITE_ADDRESS: ${DOMAIN}
+      # Signed file URLs point here; Caddy passes them to Garage.
+      STORE_PATH: /${S3_BUCKET:-pastehere-files}/*
     ports:
       - "80:80"
       - "443:443"
@@ -67,5 +117,7 @@ services:
 
 volumes:
   db:
+  garage-meta:
+  garage-data:
   caddy-data:
   caddy-config:

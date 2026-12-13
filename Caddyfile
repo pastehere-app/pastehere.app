@@ -1,10 +1,33 @@
 # Used by compose.yml. Caddy obtains and renews the HTTPS certificate for
 # DOMAIN on its own; ports 80 and 443 must be reachable from the internet.
-{$DOMAIN} {
-	encode zstd gzip
+# compose.behind-proxy.yml instead has it serve plain HTTP to your own proxy.
+{
+	servers {
+		# Who may tell Caddy the visitor's address in X-Forwarded-For: by
+		# default nobody but Caddy itself, so the address is the connection's.
+		# compose.behind-proxy.yml trusts private networks, where your proxy is.
+		trusted_proxies static {$TRUSTED_PROXIES:127.0.0.1/32}
+		# Read the header right to left, so a value the visitor put in it is
+		# never taken for the address a trusted proxy added.
+		trusted_proxies_strict
+	}
+}
 
-	reverse_proxy app:3000 {
-		# Overwrite whatever the client sent: lib/rate-limit.ts trusts this.
-		header_up X-Real-IP {remote_host}
+{$SITE_ADDRESS} {
+	# The bundled Garage file store. The app signs upload and download URLs
+	# for this path (S3_PUBLIC_ENDPOINT); Garage checks the signature, so
+	# nothing unsigned gets through. Files are encrypted: compressing them
+	# would gain nothing.
+	handle {$STORE_PATH} {
+		reverse_proxy garage:3900
+	}
+
+	handle {
+		encode zstd gzip
+
+		reverse_proxy app:3000 {
+			# Overwrite whatever the client sent: lib/rate-limit.ts trusts this.
+			header_up X-Real-IP {client_ip}
+		}
 	}
 }

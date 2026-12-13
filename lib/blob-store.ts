@@ -1,5 +1,5 @@
-// Encrypted file blobs live in an S3-compatible store (Cloudflare R2 in
-// production). Keys are
+// Encrypted file blobs live in an S3-compatible store (the bundled Garage, or
+// Cloudflare R2 and the like). Keys are
 // `{roomId}/{uuid}.bin` — the same value stored in messages.blob_ref.
 //
 // Server-only by nature (it reads the store's secret), but deliberately not marked
@@ -13,14 +13,24 @@ import {
   S3Client,
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
-import { blobEndpoint } from "./blob-endpoint";
+import { blobEndpoint, publicBlobEndpoint } from "./blob-endpoint";
 
 const UPLOAD_URL_TTL = 300; // 5 minutes
 const DOWNLOAD_URL_TTL = 120; // 2 minutes
 
-let cached: { client: S3Client; bucket: string } | null = null;
+let cached: { client: S3Client; signer: S3Client; bucket: string } | null =
+  null;
 
-export function getBlobStore(): { client: S3Client; bucket: string } {
+/**
+ * `client` is for the server's own calls to the store. `signer` makes the URLs
+ * handed to browsers, so their host is the one browsers can reach
+ * (publicBlobEndpoint); it is the same client unless S3_PUBLIC_ENDPOINT is set.
+ */
+export function getBlobStore(): {
+  client: S3Client;
+  signer: S3Client;
+  bucket: string;
+} {
   if (cached) return cached;
 
   // S3_* names work with any S3-compatible store; the R2_* names are the
@@ -38,21 +48,27 @@ export function getBlobStore(): { client: S3Client; bucket: string } {
     );
   }
 
-  const client = new S3Client({
-    // R2 ignores the region and wants "auto"; other stores may need a real one.
-    region: process.env.S3_REGION ?? "auto",
-    endpoint,
-    // Path-style keeps every signed URL on the one endpoint host, which is what
-    // the CSP connect-src allows (see proxy.ts).
-    forcePathStyle: true,
-    credentials: { accessKeyId, secretAccessKey },
-    // The SDK's default CRC32 checksum params end up in presigned URLs and the
-    // browser can't satisfy them.
-    requestChecksumCalculation: "WHEN_REQUIRED",
-    responseChecksumValidation: "WHEN_REQUIRED",
-  });
+  const makeClient = (endpoint: string) =>
+    new S3Client({
+      // R2 ignores the region and wants "auto"; other stores may need a real one.
+      region: process.env.S3_REGION ?? "auto",
+      endpoint,
+      // Path-style keeps every signed URL on the one endpoint host, which is
+      // what the CSP connect-src allows (see proxy.ts).
+      forcePathStyle: true,
+      credentials: { accessKeyId, secretAccessKey },
+      // The SDK's default CRC32 checksum params end up in presigned URLs and
+      // the browser can't satisfy them.
+      requestChecksumCalculation: "WHEN_REQUIRED",
+      responseChecksumValidation: "WHEN_REQUIRED",
+    });
 
-  cached = { client, bucket };
+  const client = makeClient(endpoint);
+  const publicEndpoint = publicBlobEndpoint();
+  const signer =
+    publicEndpoint && publicEndpoint !== endpoint ? makeClient(publicEndpoint) : client;
+
+  cached = { client, signer, bucket };
   return cached;
 }
 
@@ -65,9 +81,9 @@ export async function signBlobUpload(
   blobRef: string,
   size: number,
 ): Promise<string> {
-  const { client, bucket } = getBlobStore();
+  const { signer, bucket } = getBlobStore();
   return getSignedUrl(
-    client,
+    signer,
     new PutObjectCommand({ Bucket: bucket, Key: blobRef, ContentLength: size }),
     {
       expiresIn: UPLOAD_URL_TTL,
@@ -77,9 +93,9 @@ export async function signBlobUpload(
 }
 
 export async function signBlobDownload(blobRef: string): Promise<string> {
-  const { client, bucket } = getBlobStore();
+  const { signer, bucket } = getBlobStore();
   return getSignedUrl(
-    client,
+    signer,
     new GetObjectCommand({ Bucket: bucket, Key: blobRef }),
     { expiresIn: DOWNLOAD_URL_TTL },
   );

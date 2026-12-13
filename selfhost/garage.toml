@@ -1,0 +1,21 @@
+# Garage, the file store bundled by compose.yml. One node; its secrets come
+# from the environment (GARAGE_RPC_SECRET, GARAGE_ADMIN_TOKEN, set in .env).
+# selfhost/garage-init.mjs does the rest of the setup through the admin API.
+metadata_dir = "/var/lib/garage/meta"
+data_dir = "/var/lib/garage/data"
+db_engine = "sqlite"
+
+# One copy of each file. Back up the garage-data and garage-meta volumes.
+replication_factor = 1
+
+rpc_bind_addr = "[::]:3901"
+rpc_public_addr = "127.0.0.1:3901"
+
+[s3_api]
+# Must match S3_REGION, which compose.yml sets to "garage".
+s3_region = "garage"
+api_bind_addr = "[::]:3900"
+
+[admin]
+# Reachable only inside the compose network; used by garage-init.
+api_bind_addr = "[::]:3903"
