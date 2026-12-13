@@ -2,6 +2,7 @@
 // instrumentation.ts.
 import { getDb } from "@/lib/db";
 import { migrate } from "@/lib/db/migrate";
+import { sweepBlobUploads } from "@/lib/blob-uploads";
 
 const SWEEP_INTERVAL_MS = 5 * 60_000;
 // The database may come up after the app (e.g. both started by one compose
@@ -44,7 +45,11 @@ export async function startup(): Promise<void> {
     }
   }
 
-  void sweepExpiredPairSessions();
+  const sweep = () => {
+    void sweepExpiredPairSessions();
+    void sweepBlobUploads();
+  };
+  sweep();
   // unref: the timer alone shouldn't keep the process alive on shutdown.
-  setInterval(sweepExpiredPairSessions, SWEEP_INTERVAL_MS).unref();
+  setInterval(sweep, SWEEP_INTERVAL_MS).unref();
 }

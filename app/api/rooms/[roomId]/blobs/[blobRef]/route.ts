@@ -84,6 +84,19 @@ export async function DELETE(
     return Response.json({ error: "Invalid blobRef" }, { status: 400 });
   }
 
+  // If this is an upload no message has claimed, the client is giving it up
+  // (its PUT or its message failed): stop counting it against the quota. The
+  // row itself stays until the sweep, which removes the object again in case
+  // the still-valid signed URL is used after this.
+  try {
+    await getDb()`
+      update blob_uploads set settled_at = now()
+      where blob_ref = ${fullBlobRef} and room_id = ${roomId}
+        and settled_at is null`;
+  } catch (e) {
+    console.warn("upload release failed", e);
+  }
+
   let exists: boolean;
   try {
     exists = await blobExists(fullBlobRef);

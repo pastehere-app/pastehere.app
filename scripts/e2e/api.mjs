@@ -30,6 +30,16 @@ function device(roomId) {
   return d;
 }
 
+// Reserve an upload of `size` bytes and post the file message for it (nothing
+// is uploaded). Returns the response of whichever step failed, else the
+// message's.
+async function fileMsg(d, size) {
+  const up = await d.req("POST", `/api/rooms/${roomId}/blobs`, { size });
+  if (up.status !== 200) return up;
+  const { blob_ref } = await up.json();
+  return d.req("POST", `/api/rooms/${roomId}/messages`, { kind: "file", iv: b64(12), blob_ref, blob_size: size, filename_iv: b64(12), filename_ct: b64(20) });
+}
+
 function stream(url, headers = {}) {
   const ctrl = new AbortController();
   const s = { events: [], closed: false, status: 0 };
@@ -155,6 +165,18 @@ r = await A.req("POST", `/api/rooms/${roomId}/messages`, { kind: "file", iv: b64
 ok(r.status === 200 && f1.kind === "file" && f1.blob_size === 5000 && f1.ciphertext === null && f1.blob_ref === blobRef, "post file message", JSON.stringify(f1).slice(0, 200));
 r = await A.req("POST", `/api/rooms/${roomId}/messages`, { kind: "file", iv: b64(12), blob_ref: `${randomUUID()}/${randomUUID()}.bin`, blob_size: 10, filename_iv: b64(12), filename_ct: b64(20) });
 ok(r.status === 400, "blob_ref from another room → 400");
+// a file message has to claim an upload this server issued, once, at its size
+r = await A.req("POST", `/api/rooms/${roomId}/messages`, { kind: "file", iv: b64(12), blob_ref: `${roomId}/${randomUUID()}.bin`, blob_size: 10, filename_iv: b64(12), filename_ct: b64(20) });
+ok(r.status === 400 && (await r.json()).code === "upload_not_found", "blob_ref the server never issued → 400");
+r = await A.req("POST", `/api/rooms/${roomId}/messages`, { kind: "file", iv: b64(12), blob_ref: blobRef, blob_size: 5000, filename_iv: b64(12), filename_ct: b64(20) });
+ok(r.status === 400 && (await r.json()).code === "upload_not_found", "upload already used by a message → 400");
+r = await A.req("POST", `/api/rooms/${roomId}/blobs`, { size: 9000 }); const understated = (await r.json()).blob_ref;
+r = await A.req("POST", `/api/rooms/${roomId}/messages`, { kind: "file", iv: b64(12), blob_ref: understated, blob_size: 10, filename_iv: b64(12), filename_ct: b64(20) });
+ok(r.status === 400 && (await r.json()).code === "upload_not_found", "blob_size other than the signed size → 400");
+// give that upload up again (the object store is not running, so only the
+// reservation is checked)
+await A.req("DELETE", `/api/rooms/${roomId}/blobs/${understated.split("/")[1]}`);
+ok((await sql`select settled_at from blob_uploads where blob_ref=${understated}`)[0]?.settled_at != null, "giving an upload up releases its reservation");
 r = await A.req("GET", `/api/rooms/${roomId}/storage`); j = await r.json();
 ok(j.bytes === 5300, "storage counts blob bytes", JSON.stringify(j));
 r = await B.req("GET", `/api/rooms/${roomId}/blobs/${blobRef.split("/")[1]}`); j = await r.json();
@@ -177,14 +199,14 @@ ok(r.status === 200 && (await sql`select count(*)::int n from pending_blob_delet
 r = await A.req("PATCH", `/api/rooms/${roomId}`, { autoCleanup: true }); 
 ok(r.status === 200 && (await (await A.req("GET", `/api/rooms/${roomId}/storage`)).json()).autoCleanup === true, "enable auto-cleanup");
 const big = 16 * 1024 * 1024; const ids = [];
-for (let i = 0; i < 6; i++) { r = await A.req("POST", `/api/rooms/${roomId}/messages`, { kind: "file", iv: b64(12), blob_ref: `${roomId}/${randomUUID()}.bin`, blob_size: big, filename_iv: b64(12), filename_ct: b64(20) }); ids.push((await r.json()).id); }
+for (let i = 0; i < 6; i++) { r = await fileMsg(A, big); ids.push((await r.json()).id); }
 r = await A.req("GET", `/api/rooms/${roomId}/storage`); j = await r.json();
 ok(j.bytes <= 80 * 1024 * 1024 + big && j.bytes === 5 * big, "auto-cleanup evicted the oldest to stay near 80%", JSON.stringify(j));
 r = await A.req("GET", `/api/rooms/${roomId}/messages`); j = await r.json();
 ok(j.messages.length === 5 && !j.messages.some((m) => m.id === ids[0]), "the oldest message is the one evicted");
 ok(sB.events.some((e) => e[0] === "message-deleted" && e[1].id === ids[0]), "eviction announced to other devices");
 r = await A.req("PATCH", `/api/rooms/${roomId}`, { autoCleanup: false });
-for (let i = 0; i < 2; i++) r = await A.req("POST", `/api/rooms/${roomId}/messages`, { kind: "file", iv: b64(12), blob_ref: `${roomId}/${randomUUID()}.bin`, blob_size: big, filename_iv: b64(12), filename_ct: b64(20) });
+for (let i = 0; i < 2; i++) r = await fileMsg(A, big);
 ok(r.status === 507 && (await r.json()).code === "quota_exceeded", "quota hard-blocks at 100% with auto-cleanup off", String(r.status));
 
 // clear
@@ -193,6 +215,16 @@ ok(r.status === 200 && (await sB.waitFor("messages-cleared")) !== undefined, "cl
 r = await A.req("GET", `/api/rooms/${roomId}/messages`); j = await r.json();
 ok(j.messages.length === 0, "history empty after clear");
 ok((await sql`select count(*)::int n from pending_blob_deletions where room_id=${roomId}`)[0].n === 0, "blob queue drained after clear");
+
+// uploads that are signed but never posted still count against the quota
+for (let i = 0; i < 6; i++) r = await A.req("POST", `/api/rooms/${roomId}/blobs`, { size: big });
+ok(r.status === 200, "six open 16 MB uploads fit in an empty room", String(r.status));
+r = await A.req("POST", `/api/rooms/${roomId}/blobs`, { size: big });
+ok(r.status === 507 && (await r.json()).code === "quota_exceeded", "a seventh open upload → 507");
+r = await A.req("PATCH", `/api/rooms/${roomId}`, { autoCleanup: true });
+r = await A.req("POST", `/api/rooms/${roomId}/blobs`, { size: big });
+ok(r.status === 507, "open uploads are capped with auto-cleanup on too", String(r.status));
+r = await A.req("PATCH", `/api/rooms/${roomId}`, { autoCleanup: false });
 
 // ── unpair ──
 r = await A.req("DELETE", `/api/rooms/${roomId}/devices/${B.deviceId}`);
@@ -215,7 +247,7 @@ r = await A.req("GET", `/api/rooms/${roomId}/messages`);
 ok(r.status === 401, "destroyed room → 401");
 const left = await sql`select (select count(*) from rooms where id=${roomId})::int r, (select count(*) from messages where room_id=${roomId})::int m, (select count(*) from room_devices where room_id=${roomId})::int d, (select count(*) from pair_sessions where room_id=${roomId})::int p`;
 ok(left[0].r + left[0].m + left[0].d + left[0].p === 0, "destroy cascaded to every table", JSON.stringify(left[0]));
-ok((await sql`select id from schema_migrations`).map((x) => x.id).join() === "0001_init", "schema_migrations records 0001_init");
+ok((await sql`select id from schema_migrations order by id`).map((x) => x.id).join() === "0001_init,0002_blob_uploads", "schema_migrations records every migration");
 
 console.log(`\n${pass} passed, ${fail} failed`);
 await sql.end();

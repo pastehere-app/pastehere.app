@@ -56,12 +56,15 @@ export async function DELETE(
   const sql = getDb();
 
   try {
-    const fileMessages = await sql<{ blob_ref: string | null }[]>`
+    // Every blob the room may hold: those in messages, plus uploads that were
+    // signed recently and may exist without one (their rows go with the room,
+    // so the sweep in lib/blob-uploads.ts would never see them).
+    const refs = await sql<{ blob_ref: string }[]>`
       select blob_ref from messages
-      where room_id = ${roomId} and kind = 'file'`;
-    const blobRefs = fileMessages
-      .map((m) => m.blob_ref)
-      .filter((ref): ref is string => !!ref);
+      where room_id = ${roomId} and kind = 'file' and blob_ref is not null
+      union
+      select blob_ref from blob_uploads where room_id = ${roomId}`;
+    const blobRefs = refs.map((r) => r.blob_ref);
     if (blobRefs.length > 0) {
       try {
         await deleteBlobs(blobRefs);

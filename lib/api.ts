@@ -243,12 +243,19 @@ export async function uploadBlob(
   // 2. Upload the ciphertext straight to the store via the signed URL. The URL is
   // bound to the size we declared above. No content-type: an untyped Blob
   // sends none, and the bytes are opaque ciphertext anyway.
-  const putRes = await fetch(upload_url, {
-    method: "PUT",
-    body: new Blob([ciphertext as BlobPart]),
-  });
-  if (!putRes.ok) {
-    throw new Error(`Upload failed: ${putRes.status}`);
+  try {
+    const putRes = await fetch(upload_url, {
+      method: "PUT",
+      body: new Blob([ciphertext as BlobPart]),
+    });
+    if (!putRes.ok) {
+      throw new Error(`Upload failed: ${putRes.status}`);
+    }
+  } catch (e) {
+    // The server reserved room quota for this upload; give it back now rather
+    // than when the reservation times out. Best-effort.
+    await deleteBlob(roomId, blob_ref).catch(() => {});
+    throw e;
   }
 
   return { blobRef: blob_ref, blobSize: ciphertext.byteLength };

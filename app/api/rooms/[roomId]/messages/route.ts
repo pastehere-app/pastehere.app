@@ -2,6 +2,7 @@ import { getDb, pgCode } from "@/lib/db";
 import { b64decode } from "@/lib/crypto";
 import { requireRoomMember } from "@/lib/auth";
 import { deleteBlobs } from "@/lib/blob-store";
+import { UPLOAD_WINDOW_SEC } from "@/lib/blob-uploads";
 import {
   autoCleanupToFit,
   drainPendingBlobDeletions,
@@ -176,6 +177,8 @@ export async function POST(
   // Bytes this write adds to the room (ciphertext for text, blob for file) —
   // used by the quota / auto-cleanup gate below.
   let incomingBytes: number;
+  // For a file: the upload reservation (blob_uploads row) this message claims.
+  let claimBlobRef: string | null = null;
 
   if (body.kind === "text") {
     if (typeof body.iv !== "string" || typeof body.ciphertext !== "string") {
@@ -265,6 +268,29 @@ export async function POST(
       return Response.json({ error: "blob_size out of range" }, { status: 400 });
     }
 
+    // The blob must be one this server signed an upload URL for, in this room,
+    // and not yet used by another message. Its size is the one the URL was
+    // signed for (the store accepts no other), not whatever the client says
+    // now — otherwise a large blob could be counted as a small one.
+    let upload: { size: string } | undefined;
+    try {
+      [upload] = await getDb()<{ size: string }[]>`
+        select size from blob_uploads
+        where blob_ref = ${body.blob_ref}
+          and room_id = ${roomId}
+          and settled_at is null
+          and created_at > now() - make_interval(secs => ${UPLOAD_WINDOW_SEC})`;
+    } catch (e) {
+      console.error("upload lookup failed", e);
+      return Response.json({ error: "Couldn't send message" }, { status: 500 });
+    }
+    if (!upload || Number(upload.size) !== body.blob_size) {
+      return Response.json(
+        { error: "blob_ref is not a pending upload of this size", code: "upload_not_found" },
+        { status: 400 },
+      );
+    }
+    claimBlobRef = body.blob_ref;
     incomingBytes = body.blob_size;
     insertData = {
       iv: Buffer.from(iv),
@@ -301,19 +327,32 @@ export async function POST(
     );
   }
 
-  let row: MessageRow;
+  let row: MessageRow | undefined;
   try {
-    [row] = await sql<MessageRow[]>`
-      insert into messages (
-        room_id, kind, iv, ciphertext, blob_ref, blob_size, filename_iv,
-        filename_ct, sender_device_id
-      ) values (
-        ${roomId}, ${kind}, ${insertData.iv}, ${insertData.ciphertext},
-        ${insertData.blob_ref}, ${insertData.blob_size}, ${insertData.filename_iv},
-        ${insertData.filename_ct}, ${senderDeviceId}
-      )
-      returning id, room_id, iv, ciphertext, blob_ref, blob_size, filename_iv,
-                filename_ct, kind, created_at, sender_device_id`;
+    // The claim and the message commit together, so an upload backs at most
+    // one message and a failed insert leaves it claimable.
+    row = await sql.begin(async (tx) => {
+      if (claimBlobRef) {
+        const claimed = await tx`
+          update blob_uploads set settled_at = now()
+          where blob_ref = ${claimBlobRef} and settled_at is null
+          returning blob_ref`;
+        // Lost a race with another message claiming the same upload.
+        if (claimed.length === 0) return undefined;
+      }
+      const rows = await tx`
+        insert into messages (
+          room_id, kind, iv, ciphertext, blob_ref, blob_size, filename_iv,
+          filename_ct, sender_device_id
+        ) values (
+          ${roomId}, ${kind}, ${insertData.iv}, ${insertData.ciphertext},
+          ${insertData.blob_ref}, ${insertData.blob_size}, ${insertData.filename_iv},
+          ${insertData.filename_ct}, ${senderDeviceId}
+        )
+        returning id, room_id, iv, ciphertext, blob_ref, blob_size, filename_iv,
+                  filename_ct, kind, created_at, sender_device_id`;
+      return rows[0] as MessageRow;
+    });
   } catch (e) {
     // 23503 = foreign_key_violation — the room was deleted.
     if (pgCode(e) === "23503") {
@@ -326,6 +365,12 @@ export async function POST(
     return Response.json(
       { error: "Couldn't send message" },
       { status: 500 },
+    );
+  }
+  if (!row) {
+    return Response.json(
+      { error: "blob_ref is not a pending upload of this size", code: "upload_not_found" },
+      { status: 400 },
     );
   }
 

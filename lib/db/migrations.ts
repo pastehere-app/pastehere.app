@@ -169,4 +169,29 @@ export const MIGRATIONS: Migration[] = [
       $$;
     `,
   },
+  {
+    id: "0002_blob_uploads",
+    sql: `
+      -- One row per signed upload URL the server has issued. It reserves the
+      -- upload's bytes against the room quota until a message claims it
+      -- (settled_at), and it is the only way a file message can come to point
+      -- at a blob. Rows outlive the URL so the sweep in lib/blob-uploads.ts
+      -- can remove whatever was uploaded and never ended up in a message.
+      create table blob_uploads (
+        blob_ref    text primary key,
+        room_id     uuid not null references rooms(id) on delete cascade,
+        size        bigint not null check (size > 0),
+        created_at  timestamptz not null default now(),
+        -- Set once a message has claimed the upload or the client gave it up.
+        settled_at  timestamptz
+      );
+      create index blob_uploads_room_idx on blob_uploads (room_id);
+      create index blob_uploads_created_idx on blob_uploads (created_at);
+
+      -- "Is this blob in a message?" is asked by the download route and by
+      -- the upload sweep.
+      create index messages_blob_ref_idx on messages (blob_ref)
+        where blob_ref is not null
+    `,
+  },
 ];
