@@ -58,7 +58,11 @@ ok(r.status === 200 && up.upload_url.startsWith(`https://${DOMAIN}/pastehere-fil
 r = await send("PUT", up.upload_url, { body: data });
 ok(r.status === 200, "3 MB upload through Caddy into Garage", `${r.status} ${r.body.toString().slice(0, 200)}`);
 
-r = await send("PUT", up.upload_url.replace("X-Amz-Signature=", "X-Amz-Signature=0"), { body: data });
+// A small body: Garage rejects a bad signature as soon as it has the headers
+// and closes the connection, so with a large body Caddy may still be sending
+// and answer 502 instead of passing Garage's 403 on. Refused either way, but
+// only the small body makes the status certain.
+r = await send("PUT", up.upload_url.replace("X-Amz-Signature=", "X-Amz-Signature=0"), { body: randomBytes(16) });
 ok(r.status === 403, "upload with a broken signature refused", String(r.status));
 
 r = await send("GET", `${BASE}/pastehere-files/${up.blob_ref}`);
