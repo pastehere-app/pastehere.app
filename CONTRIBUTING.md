@@ -5,7 +5,7 @@ Thanks for your interest in pastehere.
 ## Issues
 
 Bug reports, questions and ideas are welcome as
-[issues](https://github.com/layounisl/pastehere.app/issues). For a bug, include
+[issues](https://github.com/pastehere-app/pastehere.app/issues). For a bug, include
 what you did, what you expected, what happened instead, and your browser and
 device.
 

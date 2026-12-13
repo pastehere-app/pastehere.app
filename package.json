@@ -2,12 +2,12 @@
   "name": "pastehere",
   "version": "0.1.0",
   "description": "End-to-end encrypted clipboard shared between your devices",
-  "homepage": "https://github.com/layounisl/pastehere.app#readme",
+  "homepage": "https://github.com/pastehere-app/pastehere.app#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/layounisl/pastehere.app.git"
+    "url": "git+https://github.com/pastehere-app/pastehere.app.git"
   },
-  "bugs": "https://github.com/layounisl/pastehere.app/issues",
+  "bugs": "https://github.com/pastehere-app/pastehere.app/issues",
   "private": true,
   "license": "AGPL-3.0-only",
   "type": "module",
