@@ -1,0 +1,67 @@
+name: Bug report
+description: Something in the app does not work as it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time. Two things first:
+
+        - A security problem does **not** belong here. Report it privately: see [SECURITY.md](https://github.com/pastehere-app/pastehere.app/blob/main/SECURITY.md).
+        - Never paste a room link, a pairing code or anything from a room.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What you did, step by step, and what you saw.
+      placeholder: |
+        1. Opened a room on my laptop
+        2. Paired my phone with the QR code
+        3. Dropped a 4 MB PDF on the laptop
+        4. The phone never showed it until I reloaded
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where?
+      options:
+        - pastehere.app
+        - An instance I host myself
+        - Someone else's instance
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version (self-hosted only)
+      description: The image tag you run, e.g. 1.2.3, or the commit.
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and device
+      description: For every device involved.
+      placeholder: Firefox 142 on Ubuntu 24.04; Safari on iPhone 15, iOS 18.2
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Errors
+      description: Anything from the browser console or, on your own instance, `docker compose logs app`. Remove room ids and addresses first.
+      render: text
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I searched the existing issues and did not find this one.
+          required: true
+        - label: This report contains no room link, pairing code or room content.
+          required: true

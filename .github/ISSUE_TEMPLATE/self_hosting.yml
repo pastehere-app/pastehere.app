@@ -1,0 +1,67 @@
+name: Self-hosting problem
+description: Your own instance does not start or does not work.
+labels: [self-hosting]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please check [Troubleshooting](https://github.com/pastehere-app/pastehere.app#troubleshooting) first.
+
+        **Remove secrets before pasting anything:** the database password, the S3 keys, and your domain if you prefer.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What goes wrong?
+      description: What you ran, what you expected, what happened.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The image tag you run (`docker compose images app`), or the commit if you build it yourself.
+    validations:
+      required: true
+  - type: dropdown
+    id: proxy
+    attributes:
+      label: Reverse proxy
+      options:
+        - The bundled Caddy (compose.yml as shipped)
+        - My own (compose.behind-proxy.yml)
+        - Something else
+    validations:
+      required: true
+  - type: input
+    id: in-front
+    attributes:
+      label: Anything else in front?
+      description: A CDN, a tunnel, a load balancer, a VPN.
+      placeholder: Cloudflare proxy, nginx on the host
+  - type: input
+    id: store
+    attributes:
+      label: File store
+      placeholder: Cloudflare R2, Backblaze B2, MinIO on the same server…
+    validations:
+      required: true
+  - type: input
+    id: host
+    attributes:
+      label: Server
+      description: Operating system, architecture, Docker version.
+      placeholder: Debian 13, arm64, Docker 29.1
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: "`docker compose logs --tail 100 app` and, for certificate problems, `docker compose logs --tail 100 caddy`."
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: env
+    attributes:
+      label: Settings
+      description: Your `.env` with every secret replaced by `…`, and any change you made to the compose files.
+      render: text

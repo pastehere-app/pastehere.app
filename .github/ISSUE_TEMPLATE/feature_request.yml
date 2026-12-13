@@ -1,0 +1,30 @@
+name: Idea
+description: Suggest a change or something new.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: situation
+    attributes:
+      label: What were you trying to do?
+      description: The situation you were in, before the solution you have in mind.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What would help?
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What do you do today instead?
+  - type: checkboxes
+    id: scope
+    attributes:
+      label: Things to keep in mind
+      description: |
+        pastehere has no accounts and the server never sees content or keys. Ideas that need either are unlikely to fit.
+      options:
+        - label: I searched the existing issues and did not find this idea.
+          required: true

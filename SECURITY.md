@@ -11,6 +11,11 @@ Include what you found, how to reproduce it, and what an attacker could do
 with it. You will get a reply within a few days. Once a fix is released, the
 advisory is published and you are credited unless you prefer otherwise.
 
+## Supported versions
+
+Fixes are released for the newest version only. If you run your own instance,
+stay on the latest release; see [Updating](README.md#updating).
+
 ## Scope
 
 The design and its limits are described in [docs/crypto.md](docs/crypto.md).

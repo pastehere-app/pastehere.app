@@ -1,0 +1,20 @@
+name: Dependency review
+
+# Fails a pull request that adds a dependency with a known high-severity
+# vulnerability. Like CodeQL, it needs the repository to be public.
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  review:
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/dependency-review-action@v5
+        with:
+          fail-on-severity: high
