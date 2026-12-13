@@ -10,7 +10,7 @@ export function isLocator(v: unknown): v is string {
 }
 
 /** Event topic (lib/events.ts) for a session. Keyed by the 128-bit random sid, not the
- *  locator, so topic names can't be enumerated (SECURITY-AUDIT.md F-2). */
+ *  locator, so topic names can't be enumerated. */
 export function pairTopic(sid: Buffer): string {
   return `pair:${sid.toString("base64")}`;
 }

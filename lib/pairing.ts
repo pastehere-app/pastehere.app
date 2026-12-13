@@ -292,7 +292,7 @@ export function runPairAsA(roomId: string): PairAController {
       expiresAt: Date.now() + init.ttl * 1000,
     });
 
-    // Stream keyed by the 128-bit random sid, not the locator (F-2).
+    // Stream keyed by the 128-bit random sid, not the locator.
     closeEvents = openEventStream(
       `/api/pair/events?sid=${encodeURIComponent(b64encode(sid))}`,
       {

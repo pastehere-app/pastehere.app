@@ -6,4 +6,4 @@
 // code to offer that code to its users, so a fork sets SOURCE_URL to its own
 // repository.
 export const sourceUrl =
-  process.env.SOURCE_URL || "https://github.com/sunkuu7/pastehere.app";
+  process.env.SOURCE_URL || "https://github.com/layounisl/pastehere.app";

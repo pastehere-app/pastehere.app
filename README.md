@@ -78,7 +78,7 @@ Without it, text works and file uploads fail.
 docker compose up -d
 ```
 
-This pulls the app image (`ghcr.io/sunkuu7/pastehere.app`), starts Postgres,
+This pulls the app image (`ghcr.io/layounisl/pastehere.app`), starts Postgres,
 and starts Caddy, which obtains an HTTPS certificate for your domain. The
 database schema is created on first start. Open `https://<your domain>`.
 

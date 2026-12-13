@@ -2,7 +2,7 @@
 # certificate. Settings come from a .env file next to this one; see the README.
 services:
   app:
-    image: ghcr.io/sunkuu7/pastehere.app:latest
+    image: ghcr.io/layounisl/pastehere.app:latest
     # To build from this checkout instead of pulling, replace the line above
     # with `build: .` (needs about 2 GB of memory while building).
     restart: unless-stopped

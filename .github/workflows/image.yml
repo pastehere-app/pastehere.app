@@ -14,7 +14,7 @@ jobs:
     needs: test
     # Forks and mirrors build their own way; only the upstream repository
     # publishes under its name.
-    if: github.repository == 'sunkuu7/pastehere.app'
+    if: github.repository == 'layounisl/pastehere.app'
     runs-on: ubuntu-latest
     permissions:
       contents: read

@@ -5,7 +5,7 @@
 Please do not open a public issue for a security problem.
 
 Report it privately through GitHub:
-<https://github.com/sunkuu7/pastehere.app/security/advisories/new>
+<https://github.com/layounisl/pastehere.app/security/advisories/new>
 
 Include what you found, how to reproduce it, and what an attacker could do
 with it. You will get a reply within a few days. Once a fix is released, the

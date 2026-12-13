@@ -14,7 +14,7 @@ export function randomIV(): Uint8Array<ArrayBuffer> {
  * by a 6-digit **secret** that never leaves the two devices in any form — it's
  * only ever the CPace password.
  *
- * Keeping the two independent is the whole point (SECURITY-AUDIT.md F-1): the
+ * Keeping the two independent is the whole point: the
  * server used to look sessions up by SHA-256(code), and with 10^6 possible
  * codes that hash *is* the code to anyone who builds the table. Anything the
  * server can match on must carry no information about the secret.
