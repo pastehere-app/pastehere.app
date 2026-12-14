@@ -14,7 +14,7 @@ advisory is published and you are credited unless you prefer otherwise.
 ## Supported versions
 
 Fixes are released for the newest version only. If you run your own instance,
-stay on the latest release; see [Updating](README.md#updating).
+stay on the latest release; see [Updating](docs/self-hosting.md#updating).
 
 ## Scope
 

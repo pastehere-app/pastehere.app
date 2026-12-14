@@ -1,6 +1,6 @@
 /**
  * Gives the bucket named by S3_BUCKET the CORS rule a deployment with an
- * external store needs (see the README), for http://localhost:3000, which is
+ * external store needs (see docs/self-hosting.md), for http://localhost:3000, which is
  * what files.mjs checks. Used by run.sh; the bucket itself is created by
  * selfhost/garage-init.mjs.
  */

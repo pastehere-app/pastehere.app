@@ -14,7 +14,7 @@ Thanks for your interest in pastehere.
   Describe the situation you were in, not only the feature you have in mind.
 - **Report a problem running your own instance.** Use the
   [self-hosting form](https://github.com/pastehere-app/pastehere.app/issues/new?template=self_hosting.yml)
-  after checking [Troubleshooting](README.md#troubleshooting) in the README.
+  after checking [Troubleshooting](docs/self-hosting.md#troubleshooting).
 - **Fix a translation.** The texts are in `messages/<language>.json`. Open an
   issue with the current wording, the better wording and where it appears.
 
@@ -38,43 +38,9 @@ You are free to fork, change and run the code under the terms of the
 
 The rest of this page is for maintainers, and for anyone working on a fork.
 
-### Setup
-
-See [Development](README.md#development) in the README. In short: Bun, a
-Postgres database, an S3-compatible bucket, then `bun install` and
-`bun run dev`.
-
-### Before pushing
-
-```sh
-bun run typecheck
-bun test
-scripts/e2e/run.sh    # needs Docker; builds the image and runs both suites
-```
-
-CI runs the same three on every pull request, and nothing is published from
-`main` unless they pass.
-
-### Conventions
-
-- **Comments say why.** What the code does is in the code. A comment is for
-  the reason, the constraint or the thing that would surprise the next reader.
-- **Nothing deployment-specific in the image.** Every setting is read from the
-  environment when the server starts (`lib/instance.ts`, `lib/limits.ts`), so
-  one image serves any instance. A new setting goes in `.env.example`,
-  `.env.selfhost.example`, `compose.yml` and the Settings table in the README.
-- **Schema changes are new migrations.** Append to `lib/db/migrations.ts`;
-  never edit one that has shipped. Self-hosted instances apply them on start,
-  with no one watching, so a migration must work on a database of any size and
-  must not need a manual step.
-- **The server never sees plaintext or keys.** Anything that changes what
-  leaves the device, what the server stores or how pairing works needs
-  `docs/crypto.md` updated in the same change.
-- **User-facing text goes in every language.** Add the key to all seven files
-  in `messages/`.
-- **One app process.** Live updates and rate limits live in memory
-  (`lib/events.ts`, `lib/rate-limit.ts`). Do not add state that assumes more
-  than one.
+Setup, checks, the code layout and the rules every change follows are in
+[AGENTS.md](AGENTS.md). It is written for AI coding agents and applies the
+same way to people.
 
 ### Pull requests (maintainers)
 

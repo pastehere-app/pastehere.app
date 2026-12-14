@@ -7,6 +7,12 @@ follow [semantic versioning](https://semver.org) as described in
 
 ## [Unreleased]
 
+### Changed
+
+- The self-hosting guide moved from the README to
+  [docs/self-hosting.md](docs/self-hosting.md), and the README is shorter.
+  Setup and conventions for working on the code are in [AGENTS.md](AGENTS.md).
+
 ## [0.1.0] - 2026-12-14
 
 First public version.

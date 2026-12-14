@@ -165,7 +165,7 @@ jobs:
             echo "Image: \`$IMAGE:$version\`"
             echo
             echo "To update a self-hosted instance, see"
-            echo "[Updating](https://github.com/$GITHUB_REPOSITORY#updating) in the README."
+            echo "[Updating](https://github.com/$GITHUB_REPOSITORY/blob/main/docs/self-hosting.md#updating) in the self-hosting guide."
           } > notes.md
           gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" \
             --notes-file notes.md --generate-notes $pre

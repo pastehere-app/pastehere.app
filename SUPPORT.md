@@ -2,8 +2,8 @@
 
 ## Running your own instance
 
-1. Read [Self-hosting](README.md#self-hosting) in the README, in particular
-   [Troubleshooting](README.md#troubleshooting).
+1. Read [docs/self-hosting.md](docs/self-hosting.md), in particular
+   [Troubleshooting](docs/self-hosting.md#troubleshooting).
 2. Look at the logs: `docker compose logs app` and `docker compose logs caddy`.
 3. Search the [issues](https://github.com/pastehere-app/pastehere.app/issues?q=is%3Aissue),
    open and closed.

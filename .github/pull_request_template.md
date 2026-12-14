@@ -19,7 +19,7 @@ See CONTRIBUTING.md for details. The rest of this template is for maintainers.
 ## Checklist
 
 - [ ] A line under "Unreleased" in `CHANGELOG.md`, if a user or an operator would notice
-- [ ] New settings are in `.env.example`, `.env.selfhost.example`, `compose.yml` and the README
+- [ ] New settings are in `.env.example`, `.env.selfhost.example`, `compose.yml` and docs/self-hosting.md
 - [ ] New text is in all seven `messages/*.json`
 - [ ] `docs/crypto.md` is updated, if this changes what leaves a device or what the server stores
 - [ ] Labelled for the release notes (`bug`, `enhancement`, `security`, `self-hosting`, `breaking`, `dependencies`)
