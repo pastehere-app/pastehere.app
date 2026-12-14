@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { useTheme } from "@/lib/theme-provider";
@@ -23,7 +24,7 @@ function MoonIcon({ size = 12 }: { size?: number }) {
   );
 }
 
-export function Topbar() {
+export function Topbar({ extra }: { extra?: ReactNode }) {
   const { theme, cycleTheme } = useTheme();
   const isDark = theme === "dark";
   const t = useTranslations("nav");
@@ -100,6 +101,8 @@ export function Topbar() {
             {t(link.labelKey)}
           </Link>
         ))}
+
+        {extra}
 
         <LanguagePicker />
 

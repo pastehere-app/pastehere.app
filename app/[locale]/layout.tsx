@@ -12,6 +12,7 @@ import { MAX_FILE_BYTES } from "@/lib/limits";
 import { InstanceProvider } from "@/lib/instance-context";
 import { LayoutClient } from "@/components/layout-client";
 import { InstanceExtras } from "@/instance/extras";
+import { TopbarExtra } from "@/instance/topbar";
 import { indexable } from "@/instance/indexing";
 import { routing, type Locale } from "@/i18n/routing";
 import {
@@ -128,7 +129,7 @@ export default async function LocaleLayout({
           <ToastProvider>
             <InstanceProvider value={{ sourceUrl, maxFileBytes: MAX_FILE_BYTES }}>
               <NextIntlClientProvider messages={messages}>
-                <LayoutClient />
+                <LayoutClient topbarExtra={<TopbarExtra locale={locale} />} />
                 {children}
               </NextIntlClientProvider>
             </InstanceProvider>
