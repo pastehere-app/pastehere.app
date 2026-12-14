@@ -1,6 +1,6 @@
 {
   "name": "pastehere",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "End-to-end encrypted clipboard shared between your devices",
   "homepage": "https://github.com/pastehere-app/pastehere.app#readme",
   "repository": {

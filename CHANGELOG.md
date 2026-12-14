@@ -7,6 +7,15 @@ follow [semantic versioning](https://semver.org) as described in
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-14
+
+Nothing changes for a running instance; updating is optional.
+
+### Added
+
+- `instance/topbar.tsx`, a hook for adding something to the top bar of a
+  deployment. Empty by default.
+
 ### Changed
 
 - The self-hosting guide moved from the README to
@@ -49,5 +58,6 @@ First public version.
 - Schema migrations apply on start. Uploads never used in a message, and rooms
   whose every device was unpaired, are removed in the background.
 
-[Unreleased]: https://github.com/pastehere-app/pastehere.app/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/pastehere-app/pastehere.app/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/pastehere-app/pastehere.app/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/pastehere-app/pastehere.app/releases/tag/v0.1.0
