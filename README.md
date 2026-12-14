@@ -8,9 +8,10 @@ An end-to-end encrypted clipboard shared between your devices. Pair a phone
 and a laptop with a QR code, and whatever you paste on one shows up on the
 other: text, links, files.
 
-<!-- Screenshot: add docs/screenshot.png, then uncomment the line below.
-![A pastehere room open on a laptop and a phone](docs/screenshot.png)
--->
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshot-dark.png">
+  <img alt="A pastehere room with a link, two files and an image" src="docs/screenshot-light.png">
+</picture>
 
 **Try it at [pastehere.app](https://pastehere.app)**, or run your own.
 
