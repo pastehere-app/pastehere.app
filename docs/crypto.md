@@ -146,6 +146,11 @@ keyed by the random `sid` (`/api/pair/events`), with polling of
 - **One online guess per session.** A claim succeeds only on an unclaimed,
   unexpired session, and a wrong guess still consumes it. With a 6-digit secret
   that is a one-in-a-million chance per code shown.
+- When switching to the current room, the client verifies its existing membership
+  with the device list endpoint and reopens the room without claiming the session.
+- Finalization stores the box and registers the device atomically. If the
+  device already belongs to the room, the server returns 409, keeps the
+  existing token and leaves the new session without a box.
 - Sessions expire after 90 seconds. `init` and `finalize` require the caller to
   be an authenticated member of the room; `finalize` must come from the device
   that started the session and works once.

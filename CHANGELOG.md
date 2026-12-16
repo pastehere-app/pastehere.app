@@ -7,6 +7,12 @@ follow [semantic versioning](https://semver.org) as described in
 
 ## [Unreleased]
 
+### Fixed
+
+- Scanning a pairing code for the current room reopens it.
+- Pairing a device already in the room now returns a conflict instead of a
+  server error and leaves its existing access intact.
+
 ## [0.2.0] - 2026-12-16
 
 The database schema updates itself on start (one new column); nothing else to

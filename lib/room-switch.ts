@@ -44,7 +44,7 @@ export async function switchRoom(
   code: string,
   lastDevice: boolean,
 ): Promise<string> {
-  const { roomId } = await runPairAsB(code);
+  const { roomId } = await runPairAsB(code, fromRoomId);
   // Scanned a code for the room it's already in — nothing to leave.
   if (roomId === fromRoomId) return roomId;
   try {

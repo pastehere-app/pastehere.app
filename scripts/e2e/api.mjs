@@ -128,6 +128,14 @@ ok(r.status === 409, "second finalize → 409", String(r.status));
 r = await fetch(U + `/api/pair/status?locator=${locator}`, { headers: ip() }); j = await r.json();
 ok(j.stage === "finalized" && j.box === box && j.boxIv === boxIv && j.confirmationA === confA, "status: finalized");
 pA.abort(); pB.abort();
+
+const retry = await (await A.req("POST", "/api/pair/init", { roomId, initiatorDeviceId: A.deviceId, sid: b64(16), msgA })).json();
+r = await B.req("POST", "/api/pair/claim", { locator: retry.locator, deviceId: B.deviceId, msgB, confirmationB: confB, deviceType: "phone" });
+ok(r.status === 200, "existing device claims a fresh session");
+r = await A.req("POST", "/api/pair/finalize", { locator: retry.locator, box, boxIv, confirmationA: confA, authToken: b64(32) });
+ok(r.status === 409, "existing membership → 409", String(r.status));
+r = await fetch(U + `/api/pair/status?locator=${retry.locator}`, { headers: ip() });
+ok((await r.json()).stage === "claimed", "duplicate membership leaves the box unpublished");
 r = await B.req("GET", `/api/rooms/${roomId}/devices`); j = await r.json();
 ok(r.status === 200 && j.count === 2 && j.devices[1].deviceType === "phone", "B is now a member (2 devices, ordered)", JSON.stringify(j));
 // cancel leaves a claimed session alone; removes an unclaimed one

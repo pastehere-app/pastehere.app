@@ -11,7 +11,7 @@ import {
   splitPairingCode,
   saveRoomKey,
 } from "@/lib/crypto";
-import { getRoomAuthHeaders } from "@/lib/api";
+import { getRoomAuthHeaders, listRoomDevices } from "@/lib/api";
 import {
   cpaceStart,
   cpaceDeriveISK,
@@ -387,7 +387,7 @@ export interface PairBResult {
   roomId: string;
 }
 
-export async function runPairAsB(typedCode: string): Promise<PairBResult> {
+export async function runPairAsB(typedCode: string, currentRoomId?: string): Promise<PairBResult> {
   const parts = splitPairingCode(typedCode);
   if (!parts) {
     throw new Error(`Code must be ${PAIRING_CODE_LENGTH} digits`);
@@ -406,6 +406,11 @@ export async function runPairAsB(typedCode: string): Promise<PairBResult> {
   const state = (await stateRes.json()) as SessionState;
   if (state.stage !== "waiting" || !state.sid || !state.msgA) {
     throw new Error("Invalid or expired code");
+  }
+  // A locator alone cannot prove membership. Reuse only a confirmed local room.
+  if (currentRoomId && state.roomId === currentRoomId) {
+    await listRoomDevices(currentRoomId);
+    return { roomId: currentRoomId };
   }
   const sidB64 = state.sid;
   const sid = b64decode(sidB64);

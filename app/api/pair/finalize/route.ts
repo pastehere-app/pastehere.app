@@ -1,4 +1,4 @@
-import { b64ToBuffer, getDb, pgCode } from "@/lib/db";
+import { b64ToBuffer, getDb } from "@/lib/db";
 import { checkAndRecord, clientIp } from "@/lib/rate-limit";
 import { requireRoomMember } from "@/lib/auth";
 import { isLocator, pairTopic } from "@/lib/pair-session";
@@ -104,30 +104,36 @@ export async function POST(req: Request) {
     return Response.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  const duplicate = new Error("Device already paired");
   try {
-    // Store the sealed roomKey for B to fetch. The box is encrypted under the
-    // CPace transport key; the server never sees roomKey or the secret.
-    await sql`
-      update pair_sessions
-      set box = ${boxBytes}, box_iv = ${boxIvBytes}, confirmation_a = ${confirmationABytes}
-      where locator = ${locator} and box is null`;
+    // A box is only usable if its token was registered in the same commit.
+    const finalized = await sql.begin(async (tx) => {
+      const updated = await tx`
+        update pair_sessions
+        set box = ${boxBytes}, box_iv = ${boxIvBytes}, confirmation_a = ${confirmationABytes}
+        where locator = ${locator} and sid = ${session.sid} and box is null
+        returning room_id`;
+      if (!updated.length) return false;
 
-    // Register B as a member of the room (no server-stored wrapped key under
-    // PAKE). The auth_token is the one A generated for B and placed inside the
-    // CPace box; B will recover it on decrypt.
-    try {
-      await sql`
+      const inserted = await tx`
         insert into room_devices (
           room_id, device_id, device_type, added_by_device_id, auth_token
         ) values (
           ${session.room_id}, ${session.claimed_device_id}, ${claimedDeviceType},
           ${session.initiator_device_id}, ${authTokenBytes}
-        )`;
-    } catch (e) {
-      // 23505 = duplicate membership: idempotent on retry. Surface others.
-      if (pgCode(e) !== "23505") throw e;
+        )
+        on conflict (room_id, device_id) do nothing
+        returning device_id`;
+      if (!inserted.length) throw duplicate;
+      return true;
+    });
+    if (!finalized) {
+      return Response.json({ error: "Already finalized" }, { status: 409 });
     }
   } catch (e) {
+    if (e === duplicate) {
+      return Response.json({ error: duplicate.message }, { status: 409 });
+    }
     console.error("pair finalize failed", e);
     return Response.json({ error: "Couldn't finalize pairing" }, { status: 500 });
   }
