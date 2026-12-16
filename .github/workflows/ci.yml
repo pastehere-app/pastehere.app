@@ -34,6 +34,20 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # Pull from Docker Hub as an account: anonymous pulls share the runner's
+      # IP and Docker Hub sometimes refuses them. Where the token is not
+      # available (pull requests from forks), pull anonymously.
+      - id: hub
+        env:
+          TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: echo "login=${TOKEN:+yes}" >> "$GITHUB_OUTPUT"
+
+      - if: steps.hub.outputs.login == 'yes'
+        uses: docker/login-action@v4
+        with:
+          username: ${{ vars.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
       - uses: oven-sh/setup-bun@v2
 
       # The suites import postgres and the S3 client from node_modules.
@@ -57,6 +71,18 @@ jobs:
           export S3_ENDPOINT=https://s3.example.com S3_BUCKET=x
           docker compose -f compose.yml -f compose.external-s3.yml config -q
           docker compose -f compose.yml -f compose.behind-proxy.yml -f compose.external-s3.yml config -q
+
+      # Postgres, Garage, Caddy and the base images come from Docker Hub.
+      - id: hub
+        env:
+          TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: echo "login=${TOKEN:+yes}" >> "$GITHUB_OUTPUT"
+
+      - if: steps.hub.outputs.login == 'yes'
+        uses: docker/login-action@v4
+        with:
+          username: ${{ vars.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
 
       # Starts compose.yml as a self-hoster would, from an image built here,
       # and sends a file through Caddy into the bundled Garage and back.

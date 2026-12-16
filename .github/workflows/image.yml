@@ -36,6 +36,8 @@ jobs:
 
   test:
     uses: ./.github/workflows/ci.yml
+    # For the Docker Hub login.
+    secrets: inherit
 
   # One job per architecture, each on a runner of that architecture, so nothing
   # is built under emulation. Each pushes its image by digest only; `publish`
@@ -68,6 +70,18 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+
+      # The base images come from Docker Hub; see ci.yml.
+      - id: hub
+        env:
+          TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: echo "login=${TOKEN:+yes}" >> "$GITHUB_OUTPUT"
+
+      - if: steps.hub.outputs.login == 'yes'
+        uses: docker/login-action@v4
+        with:
+          username: ${{ vars.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
 
       - id: meta
         uses: docker/metadata-action@v6
