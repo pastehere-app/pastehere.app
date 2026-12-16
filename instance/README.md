@@ -11,6 +11,7 @@ Everything here is a no-op by default: the app runs complete without it.
 | `extras.tsx` | Anything rendered on every page (analytics, structured data) |
 | `indexing.ts` | Permission for search engines to index the site |
 | `messages.ts` | Extra translated strings, merged over `messages/<locale>.json` |
+| `errors.ts` | Error reporting on the server: set-up when it starts, and every error a request throws |
 
 A deployment that wants any of this replaces the file at build time. Nothing
 else in the app needs to change.

@@ -7,6 +7,11 @@ follow [semantic versioning](https://semver.org) as described in
 
 ## [Unreleased]
 
+### Added
+
+- `instance/errors.ts`, a hook for sending server errors to an error tracker.
+  Empty by default.
+
 ### Fixed
 
 - Devices that lost local credentials can pair again as a new entry. Remove
