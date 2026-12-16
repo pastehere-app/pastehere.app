@@ -10,6 +10,7 @@ import {
   unpairDevice,
   type RoomDevice,
 } from "@/lib/api";
+import { NAME_LIMIT } from "@/lib/device-name";
 import { DeviceIcon } from "@/components/device-icon";
 import { Toggle } from "@/components/toggle";
 import { useSourceUrl } from "@/lib/instance-context";
@@ -27,6 +28,8 @@ interface RoomAdminPanelProps {
   onSelfUnpaired: () => void;
   /** Devices list owned by room-view (single source of truth). */
   devices: RoomDevice[] | null;
+  /** Seals and saves a device's name; an empty name clears it. Throws on failure. */
+  onRename: (deviceId: string, name: string) => Promise<void>;
   /** Re-fetch devices from the server (used after unpair / pair-complete). */
   refreshDevices: () => void;
   /** Bumped by room-view to force an authoritative storage refetch (delete / clear / reconnect). */
@@ -50,6 +53,7 @@ export function RoomAdminPanel({
   onRoomDestroyed,
   onSelfUnpaired,
   devices,
+  onRename,
   refreshDevices,
   storageRefreshKey,
   storageDelta,
@@ -70,6 +74,8 @@ export function RoomAdminPanel({
   const [armedDeviceId, setArmedDeviceId] = useState<string | null>(null);
   // deviceId currently mid-unpair, or null
   const [unpairingDeviceId, setUnpairingDeviceId] = useState<string | null>(null);
+  // deviceId whose name is being edited, or null. One at a time.
+  const [editingDeviceId, setEditingDeviceId] = useState<string | null>(null);
   const destroyArmRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const armTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Mobile (<820px): collapse to a bottom storage bar that expands into a
@@ -388,6 +394,13 @@ export function RoomAdminPanel({
           <DeviceRow
             key={d.deviceId}
             device={d}
+            onRename={onRename}
+            editing={editingDeviceId === d.deviceId}
+            onEdit={() => setEditingDeviceId(d.deviceId)}
+            // A save that finishes after another row was opened must not close it.
+            onEditEnd={() =>
+              setEditingDeviceId((id) => (id === d.deviceId ? null : id))
+            }
             isSelf={d.deviceId === selfDeviceId}
             deletesRoom={d.deviceId === selfDeviceId && selfIsLastDevice}
             armed={armedDeviceId === d.deviceId}
@@ -757,12 +770,25 @@ export function RoomAdminPanel({
   );
 }
 
+// Display and edit modes share this so opening the editor doesn't shift the list.
+const DEVICE_ROW_STYLE = {
+  display: "flex",
+  alignItems: "center",
+  gap: 8,
+  padding: "7px 0",
+  minHeight: 45,
+} as const;
+
 function DeviceRow({
   device,
   isSelf,
   deletesRoom,
   armed,
   busy,
+  editing,
+  onRename,
+  onEdit,
+  onEditEnd,
   onArm,
   onConfirm,
   onCancel,
@@ -773,15 +799,33 @@ function DeviceRow({
   deletesRoom: boolean;
   armed: boolean;
   busy: boolean;
+  editing: boolean;
+  onRename: RoomAdminPanelProps["onRename"];
+  onEdit: () => void;
+  onEditEnd: () => void;
   onArm: () => void;
   onConfirm: () => void;
   onCancel: () => void;
 }) {
   const t = useTranslations("room");
   const locale = useLocale();
-  const label = isSelf
+  const fallback = isSelf
     ? t("card.thisDevice")
     : t("card.deviceLabel", { id: device.deviceId.slice(0, 6) });
+  const label = device.name || fallback;
+  const renameLabel = t("admin.rename", { name: label });
+
+  if (editing) {
+    return (
+      <DeviceNameEditor
+        device={device}
+        fallback={fallback}
+        label={renameLabel}
+        onRename={onRename}
+        onClose={onEditEnd}
+      />
+    );
+  }
 
   // Localized relative time for "Joined …"; beyond a week, a short date.
   const relJoined = (() => {
@@ -803,16 +847,7 @@ function DeviceRow({
   const isPhone = device.deviceType === "phone";
 
   return (
-    <div
-      style={{
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "space-between",
-        padding: "7px 0",
-        gap: 8,
-        minHeight: 38,
-      }}
-    >
+    <div style={DEVICE_ROW_STYLE}>
       {/* Left: icon + label/subtitle. When confirming we dim it. */}
       <motion.div
         animate={{ opacity: armed ? 0.4 : 1 }}
@@ -853,13 +888,62 @@ function DeviceRow({
               fontSize: 10.5,
               lineHeight: 1.3,
               marginTop: 1,
+              whiteSpace: "nowrap",
+              overflow: "hidden",
+              textOverflow: "ellipsis",
             }}
           >
-            {subtitle}
+            {device.name && isSelf && `${fallback} · `}{subtitle}
           </span>
         </div>
       </motion.div>
 
+      {!armed && (
+        <button
+          type="button"
+          onClick={onEdit}
+          aria-label={renameLabel}
+          title={renameLabel}
+          style={{
+            background: "transparent",
+            border: "1px solid var(--line)",
+            borderRadius: 6,
+            width: 24,
+            height: 22,
+            padding: 0,
+            display: "inline-flex",
+            alignItems: "center",
+            justifyContent: "center",
+            cursor: "pointer",
+            color: "var(--ink-mute)",
+            flexShrink: 0,
+            transition: "color .15s, border-color .15s",
+          }}
+          onMouseEnter={(e) => {
+            e.currentTarget.style.color = "var(--ink)";
+            e.currentTarget.style.borderColor = "var(--line-strong)";
+          }}
+          onMouseLeave={(e) => {
+            e.currentTarget.style.color = "var(--ink-mute)";
+            e.currentTarget.style.borderColor = "var(--line)";
+          }}
+        >
+          <svg
+            width="12"
+            height="12"
+            viewBox="0 0 14 14"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden
+          >
+            <path d="M2 12l.6-2.6 7.2-7.2a1.4 1.4 0 0 1 2 2L4.6 11.4z" />
+            <path d="M8.6 3.4l2 2" />
+          </svg>
+        </button>
+      )}
       <div style={{ position: "relative", height: 22 }}>
         <AnimatePresence mode="popLayout" initial={false}>
           {!armed ? (
@@ -966,27 +1050,151 @@ function DeviceRow({
   );
 }
 
+function DeviceNameEditor({
+  device,
+  fallback,
+  label,
+  onRename,
+  onClose,
+}: {
+  device: RoomDevice;
+  fallback: string;
+  label: string;
+  onRename: RoomAdminPanelProps["onRename"];
+  onClose: () => void;
+}) {
+  const t = useTranslations("room.admin");
+  const [draft, setDraft] = useState(device.name);
+  const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false);
+  // Set while a save is in flight or once the editor is closing, so the blur
+  // that follows Enter, Escape or Cancel can't start a second save.
+  const done = useRef(false);
+
+  const close = () => {
+    done.current = true;
+    onClose();
+  };
+
+  // Clicking away saves, like renaming a file in Finder. The buttons keep focus
+  // in the input (see onMouseDown) so a click on them isn't seen as a blur.
+  const save = async () => {
+    if (done.current) return;
+    if (draft.trim() === device.name) return close();
+    done.current = true;
+    setSaving(true);
+    setFailed(false);
+    try {
+      await onRename(device.deviceId, draft);
+      onClose();
+    } catch {
+      done.current = false;
+      setSaving(false);
+      setFailed(true);
+    }
+  };
+
+  const error = t("renameFailed");
+
+  return (
+    <form
+      style={DEVICE_ROW_STYLE}
+      onSubmit={(e) => {
+        e.preventDefault();
+        save();
+      }}
+    >
+      <input
+        autoFocus
+        onFocus={(e) => e.target.select()}
+        onBlur={save}
+        onKeyDown={(e) => {
+          if (e.key === "Escape" && !saving) close();
+        }}
+        aria-label={label}
+        aria-invalid={failed}
+        title={failed ? error : undefined}
+        value={draft}
+        placeholder={fallback}
+        maxLength={NAME_LIMIT}
+        // readOnly rather than disabled: disabling the focused input would blur it.
+        readOnly={saving}
+        onChange={(e) => {
+          setDraft(e.target.value);
+          setFailed(false);
+        }}
+        // Below 16px, iOS zooms the page when the input is focused.
+        className="text-[12.5px] pointer-coarse:text-base"
+        style={{
+          minWidth: 0,
+          flex: 1,
+          height: 31,
+          padding: "0 8px",
+          borderRadius: 6,
+          color: "var(--ink)",
+          background: "transparent",
+          border: `1px solid ${failed ? "var(--danger, #d63b3b)" : "var(--accent)"}`,
+          outline: "none",
+          fontFamily: "var(--font-sans)",
+          opacity: saving ? 0.6 : 1,
+        }}
+      />
+      {/* The row has no room for a second line; the red border carries it visually. */}
+      {failed && (
+        <span role="alert" className="sr-only">
+          {error}
+        </span>
+      )}
+      <div
+        style={{ display: "inline-flex", gap: 6 }}
+        onMouseDown={(e) => e.preventDefault()}
+      >
+        <ConfirmAction
+          variant="yes"
+          accent
+          label={t("saveName")}
+          submit
+          disabled={saving}
+          loading={saving}
+        />
+        <ConfirmAction variant="no" onClick={close} disabled={saving} />
+      </div>
+    </form>
+  );
+}
+
 function ConfirmAction({
   variant,
   deletesRoom = false,
+  accent = false,
+  label,
+  submit = false,
   onClick,
   disabled,
   loading = false,
 }: {
   variant: "yes" | "no";
   deletesRoom?: boolean;
-  onClick: () => void;
+  /** Neutral confirm (save) instead of the destructive red one. */
+  accent?: boolean;
+  label?: string;
+  submit?: boolean;
+  onClick?: () => void;
   disabled: boolean;
   loading?: boolean;
 }) {
   const t = useTranslations("room.admin");
   const isYes = variant === "yes";
+  const yesInk = accent ? "var(--accent-ink)" : "white";
   return (
     <motion.button
-      type="button"
+      type={submit ? "submit" : "button"}
       onClick={onClick}
       disabled={disabled}
-      aria-label={isYes ? (deletesRoom ? t("yesDelete") : t("yesLeave")) : t("cancel")}
+      aria-label={
+        label ?? (isYes ? (deletesRoom ? t("yesDelete") : t("yesLeave")) : t("cancel"))
+      }
+      title={label}
       whileHover={!disabled ? { scale: 1.06 } : undefined}
       whileTap={!disabled ? { scale: 0.94 } : undefined}
       transition={{ duration: 0.12 }}
@@ -997,9 +1205,11 @@ function ConfirmAction({
         border: 0,
         borderRadius: 6,
         background: isYes
-          ? "var(--danger, #d63b3b)"
+          ? accent
+            ? "var(--accent)"
+            : "var(--danger, #d63b3b)"
           : "var(--bg-subtle)",
-        color: isYes ? "white" : "var(--ink-mute)",
+        color: isYes ? yesInk : "var(--ink-mute)",
         display: "inline-flex",
         alignItems: "center",
         justifyContent: "center",
@@ -1011,7 +1221,7 @@ function ConfirmAction({
     >
       {isYes ? (
         loading ? (
-          <Spinner size={11} color="white" />
+          <Spinner size={11} color={yesInk} />
         ) : (
           <svg
             width="11"

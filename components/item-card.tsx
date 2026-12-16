@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import type { ClipboardItem } from "@/lib/types";
 import { prettySize } from "@/lib/utils";
-import { downloadBlob } from "@/lib/api";
+import { downloadBlob, type RoomDevice } from "@/lib/api";
 import { b64decode } from "@/lib/crypto";
 import { decryptFile } from "@/lib/crypto/file";
 import { DeviceIcon } from "@/components/device-icon";
@@ -12,7 +12,7 @@ import { DeviceIcon } from "@/components/device-icon";
 interface ItemCardProps {
   item: ClipboardItem;
   selfDeviceId: string;
-  senderTypeMap: Record<string, "phone" | "computer">;
+  senderMap: Record<string, RoomDevice>;
   roomId?: string;
   roomKey?: CryptoKey;
   variant?: "hero" | "compact";
@@ -79,7 +79,7 @@ const KIND_STYLES: Record<
 export function ItemCard({
   item,
   selfDeviceId,
-  senderTypeMap,
+  senderMap,
   roomId,
   roomKey,
   variant = "compact",
@@ -226,11 +226,14 @@ export function ItemCard({
   const isHero = variant === "hero";
   const kindStyle = KIND_STYLES[item.kind];
   const isSelf = !!item.senderDeviceId && item.senderDeviceId === selfDeviceId;
-  const senderLabel = item.senderDeviceId
-    ? isSelf
+  // Your own items keep "This device": a custom name would hide at a glance
+  // that you sent it.
+  const senderLabel = !item.senderDeviceId
+    ? t("unknownDevice")
+    : isSelf
       ? t("thisDevice")
-      : t("deviceLabel", { id: item.senderDeviceId.slice(0, 6) })
-    : t("unknownDevice");
+      : senderMap[item.senderDeviceId]?.name ||
+        t("deviceLabel", { id: item.senderDeviceId.slice(0, 6) });
   // Localized compact relative time ("just now", "5m ago", …).
   const diffSec = Math.floor((Date.now() - item.time) / 1000);
   const timeLabel =
@@ -244,7 +247,7 @@ export function ItemCard({
             ? tTime("hoursAgo", { n: Math.floor(diffSec / 3600) })
             : tTime("daysAgo", { n: Math.floor(diffSec / 86400) });
   const senderKind: "phone" | "computer" = item.senderDeviceId
-    ? (senderTypeMap[item.senderDeviceId] ?? "computer")
+    ? (senderMap[item.senderDeviceId]?.deviceType === "phone" ? "phone" : "computer")
     : "computer";
 
   return (

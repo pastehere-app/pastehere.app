@@ -21,6 +21,7 @@ import {
   loadRoomKey,
 } from "@/lib/crypto";
 import { decryptFilename, encryptFile } from "@/lib/crypto/file";
+import { openName, sealName } from "@/lib/device-name";
 import {
   clearMessages,
   decodeWireBlob,
@@ -31,6 +32,7 @@ import {
   listRoomDevices,
   postFileMessage,
   postTextMessage,
+  renameDevice,
   RoomGoneError,
   UnauthorizedError,
   uploadBlob,
@@ -89,13 +91,13 @@ export function RoomView({ code }: RoomViewProps) {
   const [joinOpen, setJoinOpen] = useState(false);
   const [selfDeviceId, setSelfDeviceId] = useState<string>("");
   // Single source of truth for the room's device list. The admin panel reads
-  // it as a prop, and we derive `senderTypeMap` from it for ItemCard — no more
+  // it as a prop, and we derive `senderMap` from it for ItemCard — no more
   // duplicate /devices fetches between room-view and the panel.
   const [devices, setDevices] = useState<RoomDevice[] | null>(null);
-  const senderTypeMap = useMemo(() => {
-    const map: Record<string, "phone" | "computer"> = {};
+  const senderMap = useMemo(() => {
+    const map: Record<string, RoomDevice> = {};
     for (const d of devices ?? []) {
-      map[d.deviceId] = d.deviceType === "phone" ? "phone" : "computer";
+      map[d.deviceId] = d;
     }
     return map;
   }, [devices]);
@@ -126,13 +128,36 @@ export function RoomView({ code }: RoomViewProps) {
   const applyStorageDeltaRef = useRef<(bytes: number) => void>(() => {});
   const reconcileMessagesRef = useRef<(key: CryptoKey) => void>(() => {});
 
+  const roomKey = status.kind === "ready" ? status.key : undefined;
   const refreshDevices = useCallback(() => {
+    if (!roomKey) return;
     listRoomDevices(code)
+      .then((rows) =>
+        Promise.all(
+          rows.map(async ({ encryptedName, ...d }) => ({
+            ...d,
+            name: await openName(roomKey, code, d.deviceId, encryptedName),
+          })),
+        ),
+      )
       .then(setDevices)
       .catch(() => {
         /* non-fatal — keep last-known list */
       });
-  }, [code]);
+  }, [code, roomKey]);
+
+  const renameRoomDevice = useCallback(
+    async (deviceId: string, name: string) => {
+      if (!roomKey) throw new Error("Room unavailable");
+      await renameDevice(code, deviceId, await sealName(roomKey, code, deviceId, name));
+      // We already know the plaintext, so show it now rather than waiting for
+      // the device-renamed refetch (which may never come if the stream is down).
+      setDevices((ds) =>
+        ds && ds.map((d) => (d.deviceId === deviceId ? { ...d, name: name.trim() } : d)),
+      );
+    },
+    [code, roomKey],
+  );
 
   // Server says the room is gone → wipe local key + token + bounce to landing.
   const evictRoom = useCallback(async () => {
@@ -209,6 +234,7 @@ export function RoomView({ code }: RoomViewProps) {
             })
             .catch((e) => console.warn("decrypt failed", e));
         },
+        onDeviceRenamed: () => refreshDevicesRef.current(),
         onDeviceJoined: () => {
           refreshDevicesRef.current();
         },
@@ -474,8 +500,9 @@ export function RoomView({ code }: RoomViewProps) {
   }, [status.kind]);
 
   // ── devices: fully event-driven — initial fetch on ready, then kept current
-  // by device-joined / device-unpaired / room-destroyed broadcasts and a
-  // refetch on every realtime reconnect (onSubscribed). No polling. ──
+  // by device-joined / device-renamed / device-unpaired / room-destroyed
+  // broadcasts and a refetch on every realtime reconnect (onSubscribed). No
+  // polling. ──
   useEffect(() => {
     if (status.kind !== "ready") return;
     refreshDevices();
@@ -832,7 +859,7 @@ export function RoomView({ code }: RoomViewProps) {
           <ItemsList
             items={items}
             selfDeviceId={selfDeviceId}
-            senderTypeMap={senderTypeMap}
+            senderMap={senderMap}
             roomId={code}
             roomKey={status.kind === "ready" ? status.key : undefined}
             onClear={handleClear}
@@ -850,6 +877,7 @@ export function RoomView({ code }: RoomViewProps) {
         onRoomDestroyed={evictRoom}
         onSelfUnpaired={evictRoom}
         devices={devices}
+        onRename={renameRoomDevice}
         refreshDevices={refreshDevices}
         storageRefreshKey={storageRefreshKey}
         storageDelta={storageDelta}

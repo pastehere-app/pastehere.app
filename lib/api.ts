@@ -143,15 +143,34 @@ export async function clearMessages(roomId: string): Promise<void> {
   await check(res);
 }
 
+export async function renameDevice(roomId: string, deviceId: string, encryptedName: string | null) {
+  const res = await roomFetch(roomId, `/api/rooms/${roomId}/devices/${deviceId}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ encryptedName }),
+  });
+  await check(res);
+}
+
+/** A room member as the server lists it: the name is still sealed. */
+export interface WireDevice {
+  deviceId: string;
+  deviceType: string;
+  addedAt: string;
+  encryptedName: string | null;
+}
+
+/** A room member as the UI shows it. `name` is "" when the device is unnamed. */
 export interface RoomDevice {
   deviceId: string;
   deviceType: string;
   addedAt: string;
+  name: string;
 }
 
-export async function listRoomDevices(roomId: string): Promise<RoomDevice[]> {
+export async function listRoomDevices(roomId: string): Promise<WireDevice[]> {
   const res = await roomFetch(roomId, `/api/rooms/${roomId}/devices`);
-  const { devices } = await check<{ devices: RoomDevice[] }>(res);
+  const { devices } = await check<{ devices: WireDevice[] }>(res);
   return devices;
 }
 

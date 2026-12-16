@@ -10,6 +10,8 @@ interface RoomSubscriptionHandlers {
    * disconnect window are lost.
    */
   onSubscribed?: () => void;
+  /** Fires when any member renames a device; the payload carries no name. */
+  onDeviceRenamed?: () => void;
   /** Fires when a new device finishes pairing into the room. */
   onDeviceJoined?: (deviceId: string) => void;
   /** Fires when any device is unpaired from the room. */
@@ -41,6 +43,9 @@ export function subscribeToRoom(
           break;
         case "message":
           h.onMessage(data as WireMessage);
+          break;
+        case "device-renamed":
+          h.onDeviceRenamed?.();
           break;
         case "device-joined": {
           const p = data as { deviceId?: string } | null;

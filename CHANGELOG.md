@@ -7,6 +7,8 @@ follow [semantic versioning](https://semver.org) as described in
 
 ## [Unreleased]
 
+- Rename paired devices in the room’s Devices list. Encrypted names appear on clipboard items across the room. Clear a name to restore the default label.
+
 ## [0.1.1] - 2026-12-14
 
 Nothing changes for a running instance; updating is optional.

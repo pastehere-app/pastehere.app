@@ -194,4 +194,8 @@ export const MIGRATIONS: Migration[] = [
         where blob_ref is not null
     `,
   },
+  {
+    id: "0003_device_names",
+    sql: "alter table room_devices add column encrypted_name text",
+  },
 ];

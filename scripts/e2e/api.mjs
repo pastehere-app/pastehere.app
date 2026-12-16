@@ -226,7 +226,18 @@ r = await A.req("POST", `/api/rooms/${roomId}/blobs`, { size: big });
 ok(r.status === 507, "open uploads are capped with auto-cleanup on too", String(r.status));
 r = await A.req("PATCH", `/api/rooms/${roomId}`, { autoCleanup: false });
 
-// ── unpair ──
+// ── rename and unpair ──
+const devicePath = `/api/rooms/${roomId}/devices/${B.deviceId}`;
+const encryptedName = b64(156);
+r = await A.req("PATCH", devicePath, { encryptedName: "bad" });
+ok(r.status === 400, "reject malformed device name");
+r = await A.req("PATCH", devicePath, { encryptedName });
+ok(r.status === 200 && (await sB.waitFor("device-renamed"))?.deviceId === B.deviceId, "rename B, B told");
+j = await (await B.req("GET", `/api/rooms/${roomId}/devices`)).json();
+ok(j.devices[1].encryptedName === encryptedName, "B sees encrypted name");
+r = await B.req("PATCH", devicePath, { encryptedName: null });
+ok(r.status === 200, "reset device name");
+
 r = await A.req("DELETE", `/api/rooms/${roomId}/devices/${B.deviceId}`);
 ok(r.status === 200 && (await sB.waitFor("device-unpaired"))?.deviceId === B.deviceId, "unpair B, B told");
 await sleep(200);
@@ -247,7 +258,7 @@ r = await A.req("GET", `/api/rooms/${roomId}/messages`);
 ok(r.status === 401, "destroyed room → 401");
 const left = await sql`select (select count(*) from rooms where id=${roomId})::int r, (select count(*) from messages where room_id=${roomId})::int m, (select count(*) from room_devices where room_id=${roomId})::int d, (select count(*) from pair_sessions where room_id=${roomId})::int p`;
 ok(left[0].r + left[0].m + left[0].d + left[0].p === 0, "destroy cascaded to every table", JSON.stringify(left[0]));
-ok((await sql`select id from schema_migrations order by id`).map((x) => x.id).join() === "0001_init,0002_blob_uploads", "schema_migrations records every migration");
+ok((await sql`select id from schema_migrations order by id`).map((x) => x.id).join() === "0001_init,0002_blob_uploads,0003_device_names", "schema_migrations records every migration");
 
 console.log(`\n${pass} passed, ${fail} failed`);
 await sql.end();

@@ -4,12 +4,13 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { AnimatePresence, motion } from "framer-motion";
 import type { ClipboardItem } from "@/lib/types";
+import type { RoomDevice } from "@/lib/api";
 import { ItemCard } from "./item-card";
 
 interface ItemsListProps {
   items: ClipboardItem[];
   selfDeviceId: string;
-  senderTypeMap: Record<string, "phone" | "computer">;
+  senderMap: Record<string, RoomDevice>;
   roomId?: string;
   roomKey?: CryptoKey;
   onClear?: () => void;
@@ -26,7 +27,7 @@ const itemVariants = {
 export function ItemsList({
   items,
   selfDeviceId,
-  senderTypeMap,
+  senderMap,
   roomId,
   roomKey,
   onClear,
@@ -90,7 +91,7 @@ export function ItemsList({
               <ItemCard
                 item={hero}
                 selfDeviceId={selfDeviceId}
-                senderTypeMap={senderTypeMap}
+                senderMap={senderMap}
                 roomId={roomId}
                 roomKey={roomKey}
                 variant="hero"
@@ -296,7 +297,7 @@ export function ItemsList({
                     <ItemCard
                       item={item}
                       selfDeviceId={selfDeviceId}
-                      senderTypeMap={senderTypeMap}
+                      senderMap={senderMap}
                       roomId={roomId}
                       roomKey={roomKey}
                       variant="compact"

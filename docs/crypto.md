@@ -189,23 +189,37 @@ naming this device) are treated as hints: the client first makes an
 authenticated request and evicts the room only if the server answers that the
 room is gone (410) or that the device is no longer a member (401).
 
-## 8. What the server sees
+## 8. Device names
+
+Any member can rename a device within the room. The browser pads the UTF-8
+name with zeros to 128 bytes and encrypts it with the room key using AES-GCM,
+a fresh 12-byte IV and `device-name:<roomId>:<deviceId>` as additional
+authenticated data. The server stores the base64-encoded IV, ciphertext and
+16-byte tag together on the membership row. Clearing the name sets it to
+null. The server can see whether a name is set and when it changes.
+
+A `device-renamed` event carries only the device ID. Members fetch the updated
+list and decrypt names locally. Names are editable labels, never proof of
+identity. Missing or unreadable names fall back to the default device label.
+
+## 9. What the server sees
 
 It can see:
 
 - which rooms exist, and each room's devices (ID, type, when added, and the
   creator's public key),
+- whether each device has a name, and when a name changes,
 - message count, ciphertext sizes and timestamps, and which device sent what,
 - client IP addresses, as any web server does,
 - every `authToken`.
 
 It cannot see:
 
-- message text, file contents, file names or types,
+- message text, file contents, file names or types, device names,
 - `roomKey`,
 - the secret part of a pairing code.
 
-## 9. Threat model
+## 10. Threat model
 
 Protected against:
 
@@ -222,7 +236,7 @@ Not protected against:
   the server sends, so a malicious or compromised server can ship code that
   leaks keys. This is inherent to encryption in a web page; self-hosting moves
   that trust to your own server.
-- **Metadata.** See section 8.
+- **Metadata.** See section 9.
 - **Availability.** The server, or anyone holding an `authToken`, can delete
   content.
 

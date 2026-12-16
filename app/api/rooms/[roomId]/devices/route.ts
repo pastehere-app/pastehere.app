@@ -14,10 +14,10 @@ export async function GET(
   const auth = await requireRoomMember(req, roomId);
   if (auth instanceof Response) return auth;
 
-  let rows: { device_id: string; device_type: string | null; added_at: Date }[];
+  let rows: { device_id: string; encrypted_name: string | null; device_type: string | null; added_at: Date }[];
   try {
     rows = await getDb()`
-      select device_id, device_type, added_at from room_devices
+      select device_id, encrypted_name, device_type, added_at from room_devices
       where room_id = ${roomId}
       order by added_at asc`;
   } catch (e) {
@@ -30,6 +30,7 @@ export async function GET(
 
   const devices = rows.map((d) => ({
     deviceId: d.device_id,
+    encryptedName: d.encrypted_name,
     deviceType: d.device_type ?? "browser",
     addedAt: d.added_at.toISOString(),
   }));
