@@ -130,6 +130,18 @@ ok(j.stage === "finalized" && j.box === box && j.boxIv === boxIv && j.confirmati
 pA.abort(); pB.abort();
 r = await B.req("GET", `/api/rooms/${roomId}/devices`); j = await r.json();
 ok(r.status === 200 && j.count === 2 && j.devices[1].deviceType === "phone", "B is now a member (2 devices, ordered)", JSON.stringify(j));
+// pairing a device the room already lists (it lost its key or token, but kept its
+// device id) has to replace its token: the box carries the new one
+const oldTokenB = B.token, sid2 = b64(16);
+B.token = b64(32);
+r = await A.req("POST", "/api/pair/init", { roomId, initiatorDeviceId: A.deviceId, sid: sid2, msgA }); const locRe = (await r.json()).locator;
+await fetch(U + "/api/pair/claim", { method: "POST", headers: { "content-type": "application/json", ...ip() }, body: JSON.stringify({ locator: locRe, deviceId: B.deviceId, msgB, confirmationB: confB, deviceType: "phone" }) });
+r = await A.req("POST", "/api/pair/finalize", { locator: locRe, box, boxIv, confirmationA: confA, claimedDeviceType: "phone", authToken: B.token });
+ok(r.status === 200, "re-pair a device already in the room", String(r.status));
+r = await B.req("GET", `/api/rooms/${roomId}/devices`); j = await r.json();
+ok(r.status === 200 && j.count === 2, "its new token works, still 2 devices", `${r.status} ${JSON.stringify(j)}`);
+r = await fetch(U + `/api/rooms/${roomId}/devices`, { headers: { "x-device-id": B.deviceId, "x-room-token": oldTokenB, ...ip() } });
+ok(r.status === 401, "its old token is revoked", String(r.status));
 // cancel leaves a claimed session alone; removes an unclaimed one
 r = await A.req("POST", "/api/pair/init", { roomId, initiatorDeviceId: A.deviceId, sid: b64(16), msgA: b64(32) }); const loc2 = (await r.json()).locator;
 r = await A.req("POST", "/api/pair/cancel", { roomId, initiatorDeviceId: A.deviceId });

@@ -168,7 +168,8 @@ session, and reading a session's public state or its event stream.
 
 - **At room creation** the creator generates its own token.
 - **At pairing** A generates B's token, sends it to B inside the sealed box and
-  to the server in the `finalize` request.
+  to the server in the `finalize` request. If the device is already in the room,
+  the new token replaces its old one.
 
 The token is not key material. Someone who obtains it can read ciphertext,
 delete content, unpair devices or destroy the room, but cannot decrypt

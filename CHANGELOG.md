@@ -7,6 +7,12 @@ follow [semantic versioning](https://semver.org) as described in
 
 ## [Unreleased]
 
+### Fixed
+
+- Pairing a device that the room already lists (for example after it lost its
+  local key) failed with "Couldn't finalize pairing" and left the device
+  signed out. It now rejoins under its existing entry.
+
 ## [0.2.0] - 2026-12-16
 
 The database schema updates itself on start (one new column); nothing else to

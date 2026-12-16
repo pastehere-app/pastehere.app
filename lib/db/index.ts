@@ -39,7 +39,11 @@ export function getDb(): Db {
 
 /** Postgres error code (e.g. "23505" unique_violation), if `e` carries one. */
 export function pgCode(e: unknown): string | undefined {
-  return e instanceof postgres.PostgresError ? e.code : undefined;
+  // Not `instanceof postgres.PostgresError`: the build bundles the driver into
+  // several chunks, each with its own class, while the pool (and the errors it
+  // throws) comes from whichever chunk called getDb() first.
+  const code = e instanceof Error ? (e as { code?: unknown }).code : undefined;
+  return typeof code === "string" ? code : undefined;
 }
 
 /** Decode a client-supplied base64 field for a bytea column. Throws on bad input. */
