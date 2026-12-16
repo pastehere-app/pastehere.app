@@ -3,7 +3,6 @@ import {
   b64encode,
   b64decode,
   generateAuthToken,
-  getDeviceIdentity,
   loadRoomKeyBytes,
   PAIRING_CODE_LENGTH,
   randomPairingSecret,
@@ -249,9 +248,7 @@ export function runPairAsA(roomId: string): PairAController {
     currentSid = sid;
     currentStart = start;
 
-    const identity = await getDeviceIdentity();
     if (cancelled || myEpoch !== epoch) return;
-    initiatorDeviceId = identity.deviceId;
 
     // Blank the previous code while the server assigns a locator, so a stale
     // code can't be read off the screen during a reroll.
@@ -264,11 +261,13 @@ export function runPairAsA(roomId: string): PairAController {
     let init: InitResponse;
     try {
       const headers = await getRoomAuthHeaders(roomId);
+      if (cancelled || myEpoch !== epoch) return;
+      initiatorDeviceId = headers["x-device-id"];
       init = await postJSON<InitResponse>(
         "/api/pair/init",
         {
           roomId,
-          initiatorDeviceId: identity.deviceId,
+          initiatorDeviceId,
           sid: b64encode(sid),
           msgA: b64encode(start.Y),
         },
@@ -396,8 +395,6 @@ export async function runPairAsB(typedCode: string, currentRoomId?: string): Pro
   // the CPace password.
   const { locator, secret } = parts;
 
-  const identity = await getDeviceIdentity();
-
   // Step 1 — fetch A's public init data (sid, msgA) before attempting to claim.
   const stateRes = await fetch(
     `/api/pair/status?locator=${encodeURIComponent(locator)}`,
@@ -429,11 +426,13 @@ export async function runPairAsB(typedCode: string, currentRoomId?: string): Pro
   const confirmationB = confirmTag(keys.macKey, "responder");
 
   // Step 3 — atomic single-claim. Server rejects if already claimed/expired.
+  // A stale membership may still exist after local credentials were lost.
+  const deviceId = crypto.randomUUID();
   const claimRes = await postJSON<{ roomId: string }>(
     "/api/pair/claim",
     {
       locator,
-      deviceId: identity.deviceId,
+      deviceId,
       msgB: b64encode(start.Y),
       confirmationB: b64encode(confirmationB),
       deviceType: detectDeviceType(),
@@ -471,7 +470,7 @@ export async function runPairAsB(typedCode: string, currentRoomId?: string): Pro
         const roomKeyBytes = plaintext.subarray(0, 32);
         const authToken = plaintext.subarray(32, 32 + AUTH_TOKEN_BYTES);
         await saveRoomKey(roomId, roomKeyBytes);
-        await saveAuthToken(roomId, authToken);
+        await saveAuthToken(roomId, authToken, deviceId);
         plaintext.fill(0);
 
         settle(() => {

@@ -2,7 +2,6 @@ import {
   authHeaders,
   b64decode,
   b64encode,
-  getDeviceIdentity,
 } from "@/lib/crypto";
 
 export interface WireMessage {
@@ -63,10 +62,9 @@ async function roomFetch(
   url: string,
   init?: RequestInit,
 ): Promise<Response> {
-  const ident = await getDeviceIdentity();
   let extra: Record<string, string>;
   try {
-    extra = await authHeaders(roomId, ident.deviceId);
+    extra = await authHeaders(roomId);
   } catch {
     throw new UnauthorizedError("Missing room token");
   }
@@ -80,8 +78,7 @@ async function roomFetch(
 export async function getRoomAuthHeaders(
   roomId: string,
 ): Promise<Record<string, string>> {
-  const ident = await getDeviceIdentity();
-  return authHeaders(roomId, ident.deviceId);
+  return authHeaders(roomId);
 }
 
 export interface CreateRoomInput {

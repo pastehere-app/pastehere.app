@@ -17,7 +17,7 @@ import {
   deleteAuthToken,
   deleteRoomKey,
   encryptText,
-  getDeviceIdentity,
+  loadRoomCredentials,
   loadRoomKey,
 } from "@/lib/crypto";
 import { decryptFilename, encryptFile } from "@/lib/crypto/file";
@@ -489,7 +489,7 @@ export function RoomView({ code }: RoomViewProps) {
   // ── device id ─────────────────────────────────────────────────────────────
   useEffect(() => {
     if (status.kind !== "ready") return;
-    getDeviceIdentity()
+    loadRoomCredentials(code)
       .then((i) => {
         setSelfDeviceId(i.deviceId);
         selfDeviceIdRef.current = i.deviceId;
@@ -497,7 +497,7 @@ export function RoomView({ code }: RoomViewProps) {
       .catch(() => {
         /* non-fatal */
       });
-  }, [status.kind]);
+  }, [code, status.kind]);
 
   // ── devices: fully event-driven — initial fetch on ready, then kept current
   // by device-joined / device-renamed / device-unpaired / room-destroyed

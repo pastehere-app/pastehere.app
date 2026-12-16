@@ -9,6 +9,8 @@ follow [semantic versioning](https://semver.org) as described in
 
 ### Fixed
 
+- Devices that lost local credentials can pair again as a new entry. Remove
+  the old entry from the device list to revoke its access.
 - Scanning a pairing code for the current room reopens it.
 - Pairing a device already in the room now returns a conflict instead of a
   server error and leaves its existing access intact.

@@ -329,7 +329,7 @@ export function HeroSection() {
 
       // Persist locally only after the server commit succeeds.
       await saveRoomKey(roomId, roomKeyBytes);
-      await saveAuthToken(roomId, authToken);
+      await saveAuthToken(roomId, authToken, identity.deviceId);
 
       try {
         sessionStorage.setItem(PAIR_ON_OPEN_KEY, roomId);
