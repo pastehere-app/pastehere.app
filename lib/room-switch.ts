@@ -4,7 +4,7 @@ import {
   UnauthorizedError,
   unpairDevice,
 } from "@/lib/api";
-import { deleteAuthToken, deleteRoomKey, getDeviceIdentity } from "@/lib/crypto";
+import { deleteAuthToken, deleteRoomKey, loadRoomCredentials } from "@/lib/crypto";
 import { runPairAsB } from "@/lib/pairing";
 
 /**
@@ -22,7 +22,7 @@ export async function leaveRoom(roomId: string, lastDevice: boolean): Promise<vo
     if (lastDevice) {
       await destroyRoom(roomId);
     } else {
-      const { deviceId } = await getDeviceIdentity();
+      const { deviceId } = await loadRoomCredentials(roomId);
       await unpairDevice(roomId, deviceId);
     }
   } catch (e) {
@@ -44,7 +44,7 @@ export async function switchRoom(
   code: string,
   lastDevice: boolean,
 ): Promise<string> {
-  const { roomId } = await runPairAsB(code);
+  const { roomId } = await runPairAsB(code, fromRoomId);
   // Scanned a code for the room it's already in — nothing to leave.
   if (roomId === fromRoomId) return roomId;
   try {

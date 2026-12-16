@@ -128,8 +128,31 @@ ok(r.status === 409, "second finalize → 409", String(r.status));
 r = await fetch(U + `/api/pair/status?locator=${locator}`, { headers: ip() }); j = await r.json();
 ok(j.stage === "finalized" && j.box === box && j.boxIv === boxIv && j.confirmationA === confA, "status: finalized");
 pA.abort(); pB.abort();
+
+const retry = await (await A.req("POST", "/api/pair/init", { roomId, initiatorDeviceId: A.deviceId, sid: b64(16), msgA })).json();
+r = await B.req("POST", "/api/pair/claim", { locator: retry.locator, deviceId: B.deviceId, msgB, confirmationB: confB, deviceType: "phone" });
+ok(r.status === 200, "existing device claims a fresh session");
+r = await A.req("POST", "/api/pair/finalize", { locator: retry.locator, box, boxIv, confirmationA: confA, authToken: b64(32) });
+ok(r.status === 409, "existing membership → 409", String(r.status));
+r = await fetch(U + `/api/pair/status?locator=${retry.locator}`, { headers: ip() });
+ok((await r.json()).stage === "claimed", "duplicate membership leaves the box unpublished");
 r = await B.req("GET", `/api/rooms/${roomId}/devices`); j = await r.json();
 ok(r.status === 200 && j.count === 2 && j.devices[1].deviceType === "phone", "B is now a member (2 devices, ordered)", JSON.stringify(j));
+// A browser without its saved credentials pairs under a fresh membership.
+const recovered = device(roomId);
+r = await A.req("POST", "/api/pair/init", { roomId, initiatorDeviceId: A.deviceId, sid: b64(16), msgA });
+const recoveryLocator = (await r.json()).locator;
+r = await recovered.req("POST", "/api/pair/claim", { locator: recoveryLocator, deviceId: recovered.deviceId, msgB, confirmationB: confB });
+ok(r.status === 200, "fresh membership claims recovery session");
+r = await A.req("POST", "/api/pair/finalize", { locator: recoveryLocator, box, boxIv, confirmationA: confA, authToken: recovered.token });
+ok(r.status === 200, "recovery pairing succeeds");
+r = await recovered.req("GET", `/api/rooms/${roomId}/devices`);
+ok(r.status === 200 && (await r.json()).count === 3, "new credentials work alongside the original member");
+r = await B.req("GET", `/api/rooms/${roomId}/devices`);
+ok(r.status === 200, "existing credentials still work after recovery");
+r = await A.req("DELETE", `/api/rooms/${roomId}/devices/${recovered.deviceId}`);
+ok(r.status === 200, "memberships can be removed independently");
+
 // cancel leaves a claimed session alone; removes an unclaimed one
 r = await A.req("POST", "/api/pair/init", { roomId, initiatorDeviceId: A.deviceId, sid: b64(16), msgA: b64(32) }); const loc2 = (await r.json()).locator;
 r = await A.req("POST", "/api/pair/cancel", { roomId, initiatorDeviceId: A.deviceId });

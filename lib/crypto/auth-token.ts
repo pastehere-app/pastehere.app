@@ -11,6 +11,7 @@
  * by the initiator A (concatenated with `roomKey` inside the CPace box so the
  * new device B receives it confidentially).
  */
+import { getDeviceIdentity } from "./identity";
 import { idb } from "./idb";
 import { randomBytes } from "./random";
 import { b64encode } from "./b64";
@@ -23,13 +24,23 @@ export function generateAuthToken(): Uint8Array<ArrayBuffer> {
   return randomBytes(AUTH_TOKEN_BYTES);
 }
 
-export function saveAuthToken(roomId: string, token: Uint8Array): Promise<unknown> {
-  return idb.put(STORE, roomId, token);
+interface RoomCredentials {
+  deviceId: string;
+  token: Uint8Array;
 }
 
-export async function loadAuthToken(roomId: string): Promise<Uint8Array | null> {
-  const r = await idb.get<Uint8Array>(STORE, roomId);
-  return r ?? null;
+export function saveAuthToken(roomId: string, token: Uint8Array, deviceId: string) {
+  return idb.put(STORE, roomId, { deviceId, token });
+}
+
+export async function loadRoomCredentials(roomId: string): Promise<RoomCredentials> {
+  const saved = await idb.get<RoomCredentials | Uint8Array>(STORE, roomId);
+  if (!saved) throw new Error("MISSING_ROOM_TOKEN");
+  // Older clients stored only the token and used the profile ID in every room.
+  if (saved instanceof Uint8Array) {
+    return { deviceId: (await getDeviceIdentity()).deviceId, token: saved };
+  }
+  return saved;
 }
 
 export function deleteAuthToken(roomId: string): Promise<unknown> {
@@ -40,12 +51,8 @@ export function deleteAuthToken(roomId: string): Promise<unknown> {
  * Build the header map for an authenticated room request. Throws if no token
  * is on file for this room (caller should treat as unauthorized → evict).
  */
-export async function authHeaders(
-  roomId: string,
-  deviceId: string,
-): Promise<Record<string, string>> {
-  const token = await loadAuthToken(roomId);
-  if (!token) throw new Error("MISSING_ROOM_TOKEN");
+export async function authHeaders(roomId: string): Promise<Record<string, string>> {
+  const { deviceId, token } = await loadRoomCredentials(roomId);
   return {
     "x-device-id": deviceId,
     "x-room-token": b64encode(token),

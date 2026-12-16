@@ -7,7 +7,17 @@ follow [semantic versioning](https://semver.org) as described in
 
 ## [Unreleased]
 
+### Added
+
 - Share clipboard items through the system share sheet in supported browsers. An optional Android companion can receive text, links and files from other apps.
+
+### Fixed
+
+- Devices that lost local credentials can pair again as a new entry. Remove
+  the old entry from the device list to revoke its access.
+- Scanning a pairing code for the current room reopens it.
+- Pairing a device already in the room now returns a conflict instead of a
+  server error and leaves its existing access intact.
 
 ## [0.2.0] - 2026-12-16
 

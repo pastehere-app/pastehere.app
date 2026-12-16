@@ -45,7 +45,7 @@ export {
   AUTH_TOKEN_BYTES,
   generateAuthToken,
   saveAuthToken,
-  loadAuthToken,
+  loadRoomCredentials,
   deleteAuthToken,
   authHeaders,
 } from "./auth-token";
