@@ -7,6 +7,8 @@ import { prettySize } from "@/lib/utils";
 import { downloadBlob, type RoomDevice } from "@/lib/api";
 import { b64decode } from "@/lib/crypto";
 import { decryptFile } from "@/lib/crypto/file";
+import { outgoingData } from "@/lib/native-share";
+import { useToast } from "@/lib/toast-context";
 import { DeviceIcon } from "@/components/device-icon";
 
 interface ItemCardProps {
@@ -159,23 +161,80 @@ export function ItemCard({
     URL.revokeObjectURL(url);
   }, [item.content]);
 
+  const readFile = useCallback(async () => {
+    if (!roomId || !roomKey || !item.fileMeta) throw new Error("Missing file");
+    const ciphertext = await downloadBlob(roomId, item.fileMeta.blobRef);
+    const iv = b64decode(item.fileMeta.iv);
+    const filenameIv = b64decode(item.fileMeta.filenameIv);
+    const filenameCt = b64decode(item.fileMeta.filenameCt);
+    return decryptFile(
+      roomKey,
+      roomId,
+      iv,
+      ciphertext,
+      filenameIv,
+      filenameCt,
+    );
+  }, [roomId, roomKey, item.fileMeta]);
+
+  const { showToast } = useToast();
+  const [canShare, setCanShare] = useState(false);
+  const [preparing, setPreparing] = useState(false);
+  const prepared = useRef<File | null>(null);
+  const expiry = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => {
+    if (!navigator.share) return;
+    const meta = item.fileMeta;
+    setCanShare(isFileLike
+      ? !!meta && item.blobState === "ready" && !!navigator.canShare?.({
+          files: [new File([], meta.name, { type: meta.mime })],
+        })
+      : true);
+    return () => {
+      if (expiry.current) clearTimeout(expiry.current);
+      prepared.current = null;
+    };
+  }, [isFileLike, item.fileMeta, item.blobState]);
+
+  async function share() {
+    if (preparing) return;
+    setPreparing(true);
+    try {
+      let data = outgoingData(item.kind, item.content);
+      if (isFileLike) {
+        let file = prepared.current;
+        if (!file) {
+          const { bytes, name, mime } = await readFile();
+          file = new File([bytes], name, { type: mime });
+        }
+        data = { files: [file] };
+        if (!navigator.canShare(data)) throw new Error("Unsupported file");
+        // A slow download can outlive the browser's transient user activation.
+        if (navigator.userActivation?.isActive === false) {
+          prepared.current = file;
+          if (expiry.current) clearTimeout(expiry.current);
+          expiry.current = setTimeout(() => { prepared.current = null; }, 60_000);
+          showToast(t("shareAgain"));
+          return;
+        }
+      }
+      prepared.current = null;
+      await navigator.share(data);
+    } catch (error) {
+      if (!(error instanceof DOMException && error.name === "AbortError")) {
+        showToast(t("shareFailed"));
+      }
+    } finally {
+      setPreparing(false);
+    }
+  }
+
   const handleFileDownload = useCallback(async () => {
     if (!roomId || !roomKey || !item.fileMeta) return;
     setDownloading(true);
     let url: string | null = null;
     try {
-      const ciphertext = await downloadBlob(roomId, item.fileMeta.blobRef);
-      const iv = b64decode(item.fileMeta.iv);
-      const filenameIv = b64decode(item.fileMeta.filenameIv);
-      const filenameCt = b64decode(item.fileMeta.filenameCt);
-      const { bytes, name, mime } = await decryptFile(
-        roomKey,
-        roomId,
-        iv,
-        ciphertext,
-        filenameIv,
-        filenameCt,
-      );
+      const { bytes, name, mime } = await readFile();
       const blob = new Blob([bytes], { type: mime });
       url = URL.createObjectURL(blob);
       const a = document.createElement("a");
@@ -193,25 +252,14 @@ export function ItemCard({
       }
       setDownloading(false);
     }
-  }, [roomId, roomKey, item.fileMeta]);
+  }, [roomId, roomKey, item.fileMeta, readFile]);
 
   const handleShowPreview = useCallback(async () => {
     if (imageUrl || !roomId || !roomKey || !item.fileMeta) return;
     setImageLoading(true);
     let objectUrl: string | null = null;
     try {
-      const ciphertext = await downloadBlob(roomId, item.fileMeta.blobRef);
-      const iv = b64decode(item.fileMeta.iv);
-      const filenameIv = b64decode(item.fileMeta.filenameIv);
-      const filenameCt = b64decode(item.fileMeta.filenameCt);
-      const { bytes, mime } = await decryptFile(
-        roomKey,
-        roomId,
-        iv,
-        ciphertext,
-        filenameIv,
-        filenameCt,
-      );
+      const { bytes, mime } = await readFile();
       const blob = new Blob([bytes], { type: mime });
       objectUrl = URL.createObjectURL(blob);
       objectUrlsRef.current.add(objectUrl);
@@ -221,7 +269,7 @@ export function ItemCard({
     } finally {
       setImageLoading(false);
     }
-  }, [imageUrl, roomId, roomKey, item.fileMeta]);
+  }, [imageUrl, roomId, roomKey, item.fileMeta, readFile]);
 
   const isHero = variant === "hero";
   const kindStyle = KIND_STYLES[item.kind];
@@ -584,6 +632,18 @@ export function ItemCard({
           </span>
           )}
 
+          {canShare && (
+            <ActionButton
+              label=""
+              title={preparing ? t("downloading") : t("share")}
+              onClick={share}
+              icon={
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                  <path d="M12 16V3m-5 5 5-5 5 5M4 13v6a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6" />
+                </svg>
+              }
+            />
+          )}
           {onDelete && (
             <span
               data-card-action

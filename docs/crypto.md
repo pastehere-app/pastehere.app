@@ -69,6 +69,24 @@ Files are encrypted in one piece, so a file is held in memory while it is
 encrypted or decrypted. The server caps a file at 16 MB of ciphertext and a
 room at 100 MB.
 
+### Native sharing
+
+The outgoing share button passes plaintext to the operating system via the
+Web Share API. For files the browser fetches ciphertext and decrypts it
+locally first. If another tap is needed, the card keeps the prepared file in
+memory for up to a minute. The selected destination can read and retain the
+shared content. Room keys and authentication tokens are never attached.
+
+Incoming Android shares use a separately paired WebView. A manifest share
+target could send plaintext to the server if a service worker failed to
+intercept the request. Instead, the Android activity receives the intent
+locally and exposes a message listener only to the configured HTTPS origin's
+main frame. As with the browser client, the code served by that origin must
+be trusted. The preview requests text and file names. On confirmation, the
+client reads file bytes in chunks and uses the existing encryption and
+upload paths. No share payload is placed in a navigation URL or staged in
+a server endpoint. The receiver does not persist a pending queue.
+
 ## 5. Pairing
 
 Pairing moves `roomKey` from a member device **A** to a new device **B** using

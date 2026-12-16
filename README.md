@@ -24,6 +24,12 @@ other: text, links, files.
 - **Seven languages.** English, French, Spanish, German, Portuguese, Japanese
   and Chinese.
 
+## Native sharing
+
+Use the share icon on a clipboard item to send it to another app. Available
+actions depend on your browser and the file type. To receive shares from
+other Android apps, build and pair the [Android companion](android/README.md).
+
 ## Self-hosting
 
 You need a server with Docker and a domain name pointing at it.

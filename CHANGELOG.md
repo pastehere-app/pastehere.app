@@ -7,6 +7,7 @@ follow [semantic versioning](https://semver.org) as described in
 
 ## [Unreleased]
 
+- Share clipboard items through the system share sheet in supported browsers. An optional Android companion can receive text, links and files from other apps.
 - Rename paired devices in the room’s Devices list. Encrypted names appear on clipboard items across the room. Clear a name to restore the default label.
 
 ## [0.1.1] - 2026-12-14
