@@ -8,7 +8,19 @@ follow [semantic versioning](https://semver.org) as described in
 ## [Unreleased]
 
 - Share clipboard items through the system share sheet in supported browsers. An optional Android companion can receive text, links and files from other apps.
-- Rename paired devices in the room’s Devices list. Encrypted names appear on clipboard items across the room. Clear a name to restore the default label.
+
+## [0.2.0] - 2026-12-16
+
+The database schema updates itself on start (one new column); nothing else to
+do. Devices still running the previous version of the page keep working and
+show the default labels.
+
+### Added
+
+- Rename paired devices in the room’s Devices list. Names are encrypted like
+  everything else and appear on clipboard items across the room. Clear a name
+  to restore the default label. See
+  [docs/crypto.md](docs/crypto.md#8-device-names).
 
 ## [0.1.1] - 2026-12-14
 
@@ -61,6 +73,7 @@ First public version.
 - Schema migrations apply on start. Uploads never used in a message, and rooms
   whose every device was unpaired, are removed in the background.
 
-[Unreleased]: https://github.com/pastehere-app/pastehere.app/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/pastehere-app/pastehere.app/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/pastehere-app/pastehere.app/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/pastehere-app/pastehere.app/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/pastehere-app/pastehere.app/releases/tag/v0.1.0
