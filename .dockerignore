@@ -12,4 +12,3 @@ Caddyfile
 scripts
 selfhost
 **/*.test.ts
-android

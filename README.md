@@ -27,8 +27,7 @@ other: text, links, files.
 ## Native sharing
 
 Use the share icon on a clipboard item to send it to another app. Available
-actions depend on your browser and the file type. To receive shares from
-other Android apps, build and pair the [Android companion](android/README.md).
+actions depend on your browser and the file type.
 
 ## Self-hosting
 

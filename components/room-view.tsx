@@ -5,7 +5,6 @@ import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import type { ClipboardItem } from "@/lib/types";
 import { detectType } from "@/lib/utils";
-import { SharePreview } from "@/components/incoming-share";
 import { PasteCard } from "@/components/paste-card";
 import { ItemsList } from "@/components/items-list";
 import { PairModal } from "@/components/pair-modal";
@@ -532,11 +531,11 @@ export function RoomView({ code }: RoomViewProps) {
   // ── send ──────────────────────────────────────────────────────────────────
   const handleSend = useCallback(
     async (text: string) => {
-      if (status.kind !== "ready") return false;
+      if (status.kind !== "ready") return;
       try {
         const { iv, ciphertext } = await encryptText(status.key, code, text);
         const wire = await postTextMessage(code, iv, ciphertext);
-        if (seenIdsRef.current.has(wire.id)) return true;
+        if (seenIdsRef.current.has(wire.id)) return;
         seenIdsRef.current.add(wire.id);
         setItems((prev) => [
           {
@@ -553,11 +552,10 @@ export function RoomView({ code }: RoomViewProps) {
         // them, see app/api/rooms/[roomId]/events), so
         // grow the storage bar by the ciphertext byte count directly.
         applyStorageDelta(ciphertext.length);
-        return true;
       } catch (e) {
         if (e instanceof RoomGoneError || e instanceof UnauthorizedError) {
           await evictRoom();
-          return false;
+          return;
         }
         console.error("send failed", e);
         // Surface failures (e.g. a 507 quota rejection) instead of silently
@@ -565,15 +563,14 @@ export function RoomView({ code }: RoomViewProps) {
         showToast(
           e instanceof Error && e.message ? e.message : t("sendFailed"),
         );
-        return false;
       }
     },
     [status, code, evictRoom, selfDeviceId, showToast, t, applyStorageDelta],
   );
 
   const handleFileDrop = useCallback(
-    async (files: FileList | File[]) => {
-      if (status.kind !== "ready") return false;
+    async (files: FileList) => {
+      if (status.kind !== "ready") return;
       const key = status.key;
 
       // Snapshot the FileList *synchronously* before any await. The file-input
@@ -596,12 +593,11 @@ export function RoomView({ code }: RoomViewProps) {
       } catch (e) {
         if (e instanceof RoomGoneError || e instanceof UnauthorizedError) {
           await evictRoom();
-          return false;
+          return;
         }
         // Non-fatal — fall back to server-side enforcement.
       }
 
-      let success = true;
       for (const file of fileList) {
         // Reject oversized files up front — the server caps each blob (see
         // lib/limits.ts) and would otherwise reject the upload after encrypting.
@@ -612,14 +608,12 @@ export function RoomView({ code }: RoomViewProps) {
               max: Math.floor(maxFileBytes / (1024 * 1024)),
             }),
           );
-          success = false;
           continue;
         }
         // AES-GCM adds a 16-byte tag; the server counts the ciphertext size.
         const estBytes = file.size + 16;
         if (projectedBytes !== null && projectedBytes + estBytes > maxBytes) {
           showToast(t("notEnoughStorage", { name: file.name }));
-          success = false;
           continue;
         }
         if (projectedBytes !== null) projectedBytes += estBytes;
@@ -667,7 +661,7 @@ export function RoomView({ code }: RoomViewProps) {
           });
           if (seenIdsRef.current.has(wire.id)) {
             setItems((prev) => prev.filter((it) => it.id !== tempId));
-            continue;
+            return;
           }
           seenIdsRef.current.add(wire.id);
           setItems((prev) =>
@@ -697,9 +691,8 @@ export function RoomView({ code }: RoomViewProps) {
         } catch (e) {
           if (e instanceof RoomGoneError || e instanceof UnauthorizedError) {
             await evictRoom();
-            return false;
+            return;
           }
-          success = false;
           if (blobRef) {
             try {
               await deleteBlob(code, blobRef);
@@ -722,7 +715,6 @@ export function RoomView({ code }: RoomViewProps) {
           );
         }
       }
-      return success;
     },
     [status, code, evictRoom, selfDeviceId, showToast, t, applyStorageDelta, maxFileBytes],
   );
@@ -859,7 +851,6 @@ export function RoomView({ code }: RoomViewProps) {
         </div>
       )}
       <div className="flex w-full max-w-[720px] flex-col gap-5">
-        <SharePreview key={code} send={handleSend} upload={handleFileDrop} limit={maxFileBytes} />
         <PasteCard onSend={handleSend} onFileDrop={handleFileDrop} />
 
         {items.length === 0 ? (
