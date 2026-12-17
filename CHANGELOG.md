@@ -9,7 +9,11 @@ follow [semantic versioning](https://semver.org) as described in
 
 ### Added
 
-- Share clipboard items through the system share sheet in supported browsers. An optional Android companion can receive text, links and files from other apps.
+- Share clipboard items through the system share sheet in supported browsers.
+  An optional Android companion can receive text, links and files from other
+  apps.
+- `instance/errors.ts`, a hook for sending server errors to an error tracker.
+  Empty by default.
 
 ### Fixed
 

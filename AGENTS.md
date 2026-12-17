@@ -56,7 +56,7 @@ also be pointed at a server you started yourself; each file says how.
 | `lib/db/` | Postgres client and migrations (`lib/db/migrations.ts`) |
 | `lib/events.ts`, `lib/sse.ts` | Live updates over server-sent events |
 | `lib/limits.ts`, `lib/instance.ts` | Per-deployment settings read from the environment |
-| `instance/` | Hooks for adding navigation, a footer or analytics to a deployment; empty by default |
+| `instance/` | Hooks for adding navigation, a footer, analytics or error reporting to a deployment; empty by default |
 | `messages/` | Translations, one JSON file per language |
 | `selfhost/`, `compose*.yml`, `Caddyfile` | The self-hosting stack ([docs/self-hosting.md](docs/self-hosting.md)) |
 | `scripts/e2e/` | End-to-end suites |
