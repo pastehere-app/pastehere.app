@@ -19,14 +19,14 @@
     "test": "bun test"
   },
   "dependencies": {
-    "@aws-sdk/client-s3": "^3.1189.0",
-    "@aws-sdk/s3-request-presigner": "^3.1189.0",
-    "@noble/curves": "^2.5.0",
+    "@aws-sdk/client-s3": "^3.1194.0",
+    "@aws-sdk/s3-request-presigner": "^3.1194.0",
+    "@noble/curves": "^2.5.1",
     "@tailwindcss/postcss": "^4.3.5",
     "framer-motion": "^12.43.0",
     "jsqr": "^1.4.0",
-    "next": "16.5.1",
-    "next-intl": "^4.17.2",
+    "next": "16.5.3",
+    "next-intl": "^4.17.4",
     "postgres": "^4.3.0",
     "qrcode": "^1.5.4",
     "react": "^19.3.1",
@@ -35,9 +35,9 @@
   "devDependencies": {
     "@types/node": "^25.9.13",
     "@types/qrcode": "^1.5.6",
-    "@types/react": "^19.3.3",
+    "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
-    "bun": "^1.4.5",
+    "bun": "^1.5.0",
     "postcss": "^8.5.35",
     "tailwindcss": "^4.3.5",
     "typescript": "^6.0.3"
