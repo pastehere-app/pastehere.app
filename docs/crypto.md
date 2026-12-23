@@ -69,6 +69,14 @@ Files are encrypted in one piece, so a file is held in memory while it is
 encrypted or decrypted. The server caps a file at 16 MB of ciphertext and a
 room at 100 MB.
 
+### Native sharing
+
+The outgoing share button passes plaintext to the operating system via the
+Web Share API. For files the browser fetches ciphertext and decrypts it
+locally first. If another tap is needed, the card keeps the prepared file in
+memory for up to a minute. The selected destination can read and retain the
+shared content. Room keys and authentication tokens are never attached.
+
 ## 5. Pairing
 
 Pairing moves `roomKey` from a member device **A** to a new device **B** using
